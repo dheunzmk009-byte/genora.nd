@@ -35,7 +35,7 @@ export const SUPABASE_URL = override('url') ?? FALLBACK_URL;
 export const SUPABASE_ANON_KEY = override('key') ?? FALLBACK_KEY;
 
 export const APP_NAME = 'GENORA DIGITAL';
-export const APP_VERSION = '1.2.0';
+export const APP_VERSION = '1.3.0';
 export const APP_TAGLINE = 'AI Company Management System';
 
 /** True bila kredensial placeholder masih belum diganti. */

@@ -165,7 +165,7 @@
   <!-- ===== TOPBAR ===== -->
   <header class="topbar">
     <div class="wrap topbar-inner">
-      <div class="brand"><span class="brand-mark">G</span><span>GENORA DIGITAL</span></div>
+      <div class="brand"><span class="brand-mark" id="pub-brand-mark">G</span><span id="pub-brand-name">GENORA DIGITAL</span></div>
       <nav class="topnav">
         <a href="#layanan">Layanan</a>
         <a href="#cara">Cara Kerja</a>
@@ -327,8 +327,11 @@
   <!-- ===== FOOTER ===== -->
   <footer>
     <div class="wrap foot-inner">
-      <div>&copy; 2026 GENORA DIGITAL — Semi-Autonomous AI Business</div>
-      <div><a href="index.html">Masuk Staf / Owner</a></div>
+      <div id="pub-foot-name">&copy; 2026 GENORA DIGITAL — Semi-Autonomous AI Business</div>
+      <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+        <span id="pub-foot-contact"></span>
+        <a href="index.html">Masuk Staf / Owner</a>
+      </div>
     </div>
   </footer>
 
@@ -344,7 +347,7 @@
   <script src="vendor/supabase.js" onerror="window.__genoraLibFallback('supabase')"></script>
   <!-- konfigurasi opsional: sama dgn aplikasi (window.GENORA_CONFIG di js/config.user.js) -->
   <script src="js/config.user.js" onerror="window.__genoraConfigUserFailed=true"></script>
-  <script src="js/publik.js?v=0811d729"></script>
+  <script src="js/publik.js?v=34f59216"></script>
   <noscript>
     <div style="font-family:sans-serif;max-width:640px;margin:40px auto;padding:20px;background:#FEF2F2;border:1px solid #DC2626;border-radius:12px;color:#0F172A;">
       <h2 style="margin:0 0 8px;">JavaScript dimatikan</h2>

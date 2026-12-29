@@ -67,7 +67,7 @@
           <button type="submit" class="btn btn-primary btn-block">Simpan &amp; Hubungkan</button>
         </form>
         <ol class="setup-steps">
-          <li>Buat proyek di <strong>supabase.com</strong> lalu jalankan seluruh migration pada folder <code>supabase/migrations</code> (urut 001 → 014) lewat <em>SQL Editor</em> — lihat <code>docs/SUPABASE_SETUP.md</code>.</li>
+          <li>Buat proyek di <strong>supabase.com</strong> lalu jalankan seluruh migration pada folder <code>supabase/migrations</code> (urut 001 → 015) lewat <em>SQL Editor</em> — lihat <code>docs/SUPABASE_SETUP.md</code>.</li>
           <li>Salin <strong>Project URL</strong> dan <strong>anon public key</strong> dari <em>Project Settings → API</em> ke form di atas.</li>
           <li>Set secrets AI provider di backend: <code>supabase secrets set GEMINI_API_KEY=... OPENAI_API_KEY=...</code> (panduan: <code>docs/AI_PROVIDERS_SETUP.md</code>).</li>
         </ol>
@@ -89,7 +89,7 @@
           <li>AI Workspace &amp; Collaboration multi-agent</li>
           <li>Approval Center untuk setiap tindakan berisiko</li>
         </ul>
-        <div class="brand-foot">© 2026 GENORA DIGITAL v1.2</div>
+        <div class="brand-foot">© 2026 GENORA DIGITAL v1.3</div>
       </div>
     </div>
     <div class="auth-panel">
@@ -124,7 +124,7 @@
   <div id="app-shell" class="app-shell hidden">
     <aside class="sidebar" id="sidebar" aria-label="Navigasi utama">
       <div class="sidebar-head">
-        <div class="brand-logo"><span class="brand-mark">G</span><span class="brand-name">GENORA</span></div>
+        <div class="brand-logo"><span class="brand-mark" id="brand-mark">G</span><span class="brand-name" id="brand-name">GENORA</span></div>
         <button type="button" class="sidebar-close" id="sidebar-close" aria-label="Tutup menu">&times;</button>
       </div>
       <nav class="sidebar-nav" id="sidebar-nav">
@@ -187,7 +187,7 @@
   <!-- config.user.js: kredensial opsional dari pengguna (bila form tidak dipakai) -->
   <script src="js/config.user.js" onerror="window.__genoraConfigUserFailed=true"></script>
   <!-- genora-bundle.js: seluruh aplikasi dalam satu file (kompatibel file:// & http://) -->
-  <script src="js/genora-bundle.js?v=3d537e8b" onerror="window.__genoraBundleFailed=true"></script>
+  <script src="js/genora-bundle.js?v=5868d7b0" onerror="window.__genoraBundleFailed=true"></script>
 
   <!-- ====================================================================
        BOOT WATCHDOG — jangan dihapus.

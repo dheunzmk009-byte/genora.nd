@@ -37,6 +37,10 @@ export const MODULES = [
     icon: 'zap', group: 'Operasional', roles: ['owner', 'admin', 'ops_manager', 'dept_manager', 'viewer'],
   },
   {
+    id: 'web-monitor', title: 'Web Publik', subtitle: 'Akses & pantau situs pemesanan publik — pesanan web real-time',
+    icon: 'external', group: 'Operasional', roles: ['owner', 'admin', 'ops_manager', 'dept_manager', 'viewer'],
+  },
+  {
     id: 'clients', title: 'Client Management', subtitle: 'Database klien — terdaftar otomatis dari setiap pesanan',
     icon: 'users', group: 'Komersial', roles: ['owner', 'admin', 'ops_manager', 'dept_manager', 'viewer'],
   },

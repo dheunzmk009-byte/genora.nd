@@ -1,5 +1,6 @@
 // GENORA DIGITAL — Modul: System Settings
-// Tab: Profil Saya, Pengguna (Owner/Admin), Preferensi Sistem (Owner/Admin),
+// Tab: Profil Saya, Identitas Perusahaan (Owner/Admin: logo + identitas),
+//      Pengguna (Owner/Admin), Preferensi Sistem (Owner/Admin),
 //      Status Konfigurasi (cek secrets backend), Tentang.
 import { dbList, dbUpdate, edge, getSb } from '../core/api.js';
 import { store } from '../core/store.js';
@@ -7,16 +8,17 @@ import { can } from '../core/rbac.js';
 import { pageHeader, confirmDialog, toast, stateBox } from '../lib/ui.js';
 import { escapeHtml, fmtDateTime } from '../lib/utils.js';
 import { icon } from '../lib/icons.js';
-import { roleLabel, updateMyProfile, changePassword } from '../core/auth.js';
+import { roleLabel, updateMyProfile, changePassword, loadSettings } from '../core/auth.js';
 import { APP_VERSION } from '../config.js';
 
 export async function render(root) {
   const role = store.profile?.role;
 
   root.innerHTML = `
-    ${pageHeader('System Settings', 'Profil akun, manajemen pengguna, preferensi sistem, dan status konfigurasi backend.')}
+    ${pageHeader('System Settings', 'Profil akun, identitas perusahaan, manajemen pengguna, preferensi sistem, dan status konfigurasi backend.')}
     <div class="tabs" id="set-tabs">
       <button class="tab-btn active" data-tab="profile">Profil Saya</button>
+      ${can.settingsWrite(role) ? '<button class="tab-btn" data-tab="identity">Identitas Perusahaan</button>' : ''}
       ${can.userManage(role) ? '<button class="tab-btn" data-tab="users">Pengguna</button>' : ''}
       ${can.settingsWrite(role) ? '<button class="tab-btn" data-tab="prefs">Preferensi Sistem</button>' : ''}
       <button class="tab-btn" data-tab="health">Status Konfigurasi</button>
@@ -27,6 +29,7 @@ export async function render(root) {
   const body = document.getElementById('set-body');
   const renderTab = async (tab) => {
     if (tab === 'profile') renderProfileTab(body);
+    else if (tab === 'identity') renderIdentityTab(body);
     else if (tab === 'users') await renderUsersTab(body);
     else if (tab === 'prefs') await renderPrefsTab(body);
     else if (tab === 'health') await renderHealthTab(body);
@@ -90,6 +93,147 @@ function renderProfileTab(body) {
       toast('Kata sandi diperbarui', '', 'success');
     } catch (err) {
       toast('Gagal', err.message, 'error');
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// IDENTITAS PERUSAHAAN: logo (Storage bucket company-assets) + data identitas
+// ---------------------------------------------------------------------------
+const LOGO_MIME = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/svg+xml': 'svg', 'image/webp': 'webp' };
+const LOGO_MAX_BYTES = 2 * 1024 * 1024; // 2 MB — samakan dgn file_size_limit bucket
+
+function logoPreviewHtml(logoUrl, objectUrl) {
+  const src = objectUrl ?? logoUrl;
+  if (src) {
+    return `<img src="${escapeHtml(src)}" alt="Pratinjau logo"
+      style="max-width:132px;max-height:132px;border-radius:14px;border:1px solid var(--border);padding:10px;background:#fff;object-fit:contain" />`;
+  }
+  return `<div style="width:132px;height:132px;border-radius:14px;background:var(--surface);border:1.5px dashed var(--border-strong);display:flex;align-items:center;justify-content:center;color:#94A3B8;font-size:42px;font-weight:800">G</div>`;
+}
+
+function renderIdentityTab(body) {
+  const idt = store.settings.company_identity ?? {};
+  const v = (k) => escapeHtml(idt?.[k] ?? '');
+  body.innerHTML = `
+    <div class="split-even">
+      <div class="card">
+        <div class="card-title">Logo Perusahaan</div>
+        <div class="card-sub">Tampil di sidebar aplikasi dan situs publik Anda.</div>
+        <div id="logo-preview" style="margin:14px 0">${logoPreviewHtml(idt.logo_url)}</div>
+        <input type="file" id="f-logo" accept="image/png,image/jpeg,image/svg+xml,image/webp" class="hidden" />
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-outline" id="btn-pick-logo">${icon('edit')} Pilih Logo…</button>
+          ${idt.logo_url ? `<button class="btn btn-ghost" id="btn-remove-logo">${icon('trash')} Hapus Logo</button>` : ''}
+        </div>
+        <p class="muted small mt">${icon('alert')} PNG/JPG/SVG/WebP, maksimal 2 MB. Disarankan rasio 1:1 (min. 128×128px).
+        Logo diunggah ke bucket publik <code class="inline">company-assets</code> — jalankan <strong>migrasi 015</strong> bila belum.
+        <strong>Jangan unggah file rahasia</strong> — bucket ini publik by design.</p>
+      </div>
+      <div class="card">
+        <div class="card-title">Identitas Perusahaan</div>
+        <div class="card-sub">Nama, tagline, dan kontak — dipakai di aplikasi &amp; situs publik (publik.html).</div>
+        <div class="field"><label>Nama Perusahaan</label><input id="f-idt-name" value="${v('company_name')}" placeholder="Contoh: PT Maju Digital Nusantara"/></div>
+        <div class="field"><label>Tagline</label><input id="f-idt-tagline" value="${v('tagline')}" placeholder="Contoh: Produksi digital otomatis oleh tim AI"/></div>
+        <div class="form-row">
+          <div class="field"><label>Telepon</label><input id="f-idt-phone" value="${v('phone')}" placeholder="021-..."/></div>
+          <div class="field"><label>WhatsApp</label><input id="f-idt-wa" value="${v('whatsapp')}" placeholder="62812..."/></div>
+        </div>
+        <div class="form-row">
+          <div class="field"><label>Email</label><input id="f-idt-email" value="${v('email')}" placeholder="halo@perusahaan.com"/></div>
+          <div class="field"><label>Website</label><input id="f-idt-website" value="${v('website')}" placeholder="perusahaan.com"/></div>
+        </div>
+        <div class="form-row">
+          <div class="field"><label>Instagram (opsional)</label><input id="f-idt-ig" value="${v('instagram')}" placeholder="@akun"/></div>
+          <div class="field"><label>&nbsp;</label></div>
+        </div>
+        <div class="field"><label>Alamat</label><textarea id="f-idt-address" style="min-height:64px" placeholder="Alamat lengkap perusahaan">${v('address')}</textarea></div>
+        <button class="btn btn-primary" id="btn-save-identity">${icon('check')} Simpan Identitas</button>
+        <p class="muted small mt">Bila diisi, nama perusahaan menggantikan "GENORA DIGITAL" pada situs publik Anda; logo menggantikan tanda "G" di sidebar aplikasi.</p>
+      </div>
+    </div>`;
+
+  let logoFile = null;       // file logo baru yang dipilih (belum diunggah)
+  let logoRemoved = false;   // true bila pengguna menghapus logo yang ada
+  const preview = document.getElementById('logo-preview');
+  const fileInput = document.getElementById('f-logo');
+
+  document.getElementById('btn-pick-logo').addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => {
+    const f = fileInput.files?.[0];
+    if (!f) return;
+    if (!LOGO_MIME[f.type]) {
+      toast('Format tidak didukung', 'Gunakan PNG, JPG, SVG, atau WebP.', 'warning');
+      fileInput.value = '';
+      return;
+    }
+    if (f.size > LOGO_MAX_BYTES) {
+      toast('File terlalu besar', 'Maksimal 2 MB — kompres dulu logonya.', 'warning');
+      fileInput.value = '';
+      return;
+    }
+    logoFile = f;
+    logoRemoved = false;
+    preview.innerHTML = logoPreviewHtml(null, URL.createObjectURL(f));
+    toast('Logo siap disimpan', 'Klik "Simpan Identitas" untuk mengunggah ke server.', 'info');
+  });
+
+  document.getElementById('btn-remove-logo')?.addEventListener('click', () => {
+    logoFile = null;
+    logoRemoved = true;
+    fileInput.value = '';
+    preview.innerHTML = logoPreviewHtml(null);
+    toast('Logo dihapus', 'Klik "Simpan Identitas" untuk menerapkan.', 'info');
+  });
+
+  document.getElementById('btn-save-identity').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    const get = (id) => document.getElementById(id).value.trim();
+    const payload = {
+      company_name: get('f-idt-name') || null,
+      tagline: get('f-idt-tagline') || null,
+      phone: get('f-idt-phone') || null,
+      whatsapp: get('f-idt-wa') || null,
+      email: get('f-idt-email') || null,
+      website: get('f-idt-website') || null,
+      instagram: get('f-idt-ig') || null,
+      address: get('f-idt-address') || null,
+      logo_path: idt.logo_path ?? null,
+      logo_url: idt.logo_url ?? null,
+    };
+    if (payload.website && !/^https?:\/\//i.test(payload.website)) payload.website = 'https://' + payload.website;
+
+    btn.disabled = true;
+    try {
+      // 1) Unggah logo baru (bila dipilih)
+      if (logoFile) {
+        const ext = LOGO_MIME[logoFile.type];
+        const path = `logo.${ext}`;
+        const { error: upErr } = await getSb()
+          .storage.from('company-assets')
+          .upload(path, logoFile, { upsert: true, contentType: logoFile.type });
+        if (upErr) throw new Error(String(upErr.message ?? upErr) + ' — pastikan migrasi 015 (bucket company-assets) sudah dijalankan.');
+        const { data: pub } = getSb().storage.from('company-assets').getPublicUrl(path);
+        payload.logo_path = path;
+        // cache-buster: URL sama setelah re-upload — param ?v= memaksa browser memuat logo baru
+        payload.logo_url = pub?.publicUrl ? pub.publicUrl + '?v=' + Date.now() : null;
+      } else if (logoRemoved) {
+        payload.logo_path = null;
+        payload.logo_url = null;
+      }
+
+      // 2) Simpan identitas ke app_settings
+      await dbUpdate('app_settings', 'company_identity', { value: payload, updated_by: store.user?.id ?? null }, 'key');
+      // 3) Segarkan store — event settings:loaded otomatis memperbarui sidebar
+      await loadSettings();
+      logoFile = null;
+      logoRemoved = false;
+      toast('Identitas tersimpan', 'Logo & identitas kini dipakai di aplikasi dan situs publik.', 'success');
+      renderIdentityTab(body); // re-render: pratinjau & tombol sesuai kondisi tersimpan
+    } catch (err) {
+      toast('Gagal menyimpan identitas', String(err?.message ?? err), 'error');
+    } finally {
+      btn.disabled = false;
     }
   });
 }

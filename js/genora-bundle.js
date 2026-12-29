@@ -32,7 +32,7 @@ const { startRealtime, stopRealtime } = __require('js/core/realtime.js');
 const { startAutomation, stopAutomation } = __require('js/core/automation.js');
 const { toast } = __require('js/lib/ui.js');
 const { icon, hydrateIcons } = __require('js/lib/icons.js');
-const { initials } = __require('js/lib/utils.js');
+const { initials, escapeHtml } = __require('js/lib/utils.js');
 const { destroyAllCharts } = __require('js/lib/charts.js');
 
 let authMode = 'login';
@@ -170,6 +170,7 @@ async function enterApp(user) {
     show('app-shell');
     buildNav();
     renderUserCard();
+    applyBrandIdentity();
     await initRouter();
     startNotifications();
     // Realtime: data hidup tanpa refresh (WebSocket postgres_changes)
@@ -209,6 +210,22 @@ function renderUserCard() {
   document.getElementById('sidebar-user-role').textContent = roleLabel(store.profile?.role);
   document.getElementById('sidebar-avatar').textContent = initials(name);
   document.getElementById('topbar-avatar').textContent = initials(name);
+}
+
+// ---------------------------------------------------------------------------
+// Branding: logo & nama perusahaan (System Settings -> Identitas Perusahaan)
+// ---------------------------------------------------------------------------
+function applyBrandIdentity() {
+  const idt = store.settings?.company_identity;
+  const mark = document.getElementById('brand-mark');
+  const name = document.getElementById('brand-name');
+  if (!mark) return; // halaman tanpa shell (auth/setup) — skip
+  if (idt?.logo_url) {
+    mark.innerHTML = `<img src="${escapeHtml(idt.logo_url)}" alt="Logo perusahaan" style="width:100%;height:100%;object-fit:contain;border-radius:inherit;display:block" />`;
+  } else {
+    mark.textContent = 'G';
+  }
+  if (name) name.textContent = idt?.company_name || 'GENORA';
 }
 
 // ---------------------------------------------------------------------------
@@ -325,6 +342,7 @@ function wireShell() {
     on('settings:loaded', () => {
       const chip = document.getElementById('chip-provider');
       if (chip) chip.textContent = store.providerChip || 'AI backend';
+      applyBrandIdentity(); // logo/nama perusahaan baru tersimpan -> sidebar ikut
     });
   });
 }
@@ -379,7 +397,7 @@ const SUPABASE_URL = override('url') ?? FALLBACK_URL;
 const SUPABASE_ANON_KEY = override('key') ?? FALLBACK_KEY;
 
 const APP_NAME = 'GENORA DIGITAL';
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.3.0';
 const APP_TAGLINE = 'AI Company Management System';
 
 /** True bila kredensial placeholder masih belum diganti. */
@@ -697,6 +715,10 @@ const MODULES = [
     icon: 'zap', group: 'Operasional', roles: ['owner', 'admin', 'ops_manager', 'dept_manager', 'viewer'],
   },
   {
+    id: 'web-monitor', title: 'Web Publik', subtitle: 'Akses & pantau situs pemesanan publik — pesanan web real-time',
+    icon: 'external', group: 'Operasional', roles: ['owner', 'admin', 'ops_manager', 'dept_manager', 'viewer'],
+  },
+  {
     id: 'clients', title: 'Client Management', subtitle: 'Database klien — terdaftar otomatis dari setiap pesanan',
     icon: 'users', group: 'Komersial', roles: ['owner', 'admin', 'ops_manager', 'dept_manager', 'viewer'],
   },
@@ -793,6 +815,7 @@ const aiEmployees = __require('js/modules/ai-employees.js');
 const instructions = __require('js/modules/instructions.js');
 const tasks = __require('js/modules/tasks.js');
 const orders = __require('js/modules/orders.js');
+const webMonitor = __require('js/modules/web-monitor.js');
 const clients = __require('js/modules/clients.js');
 const invoices = __require('js/modules/invoices.js');
 const revenue = __require('js/modules/revenue.js');
@@ -807,6 +830,7 @@ const settings = __require('js/modules/settings.js');
 const MODULE_IMPL = {
   dashboard, organization, departments, positions,
   'ai-employees': aiEmployees, instructions, tasks, orders,
+  'web-monitor': webMonitor,
   clients, invoices, revenue, workspace,
   collaboration, approvals, performance, usage, logs, settings,
 };
@@ -823,6 +847,7 @@ const ROUTES = [
   { pattern: '#/tasks/:id', module: 'tasks' },
   { pattern: '#/orders', module: 'orders' },
   { pattern: '#/orders/:id', module: 'orders' },
+  { pattern: '#/web-monitor', module: 'web-monitor' },
   { pattern: '#/clients', module: 'clients' },
   { pattern: '#/invoices', module: 'invoices' },
   { pattern: '#/invoices/:id', module: 'invoices' },
@@ -4723,6 +4748,216 @@ function openNewOrderModal(onDone) {
 /*__exports__ js/modules/orders.js*/
 Object.assign(exports, { render: render, renderOrderPage: renderOrderPage });
 });
+__define('js/modules/web-monitor.js', function (module, exports, __require) {
+// GENORA DIGITAL — Modul: Web Publik (monitoring situs pemesanan publik)
+// ----------------------------------------------------------------------------
+// Satu halaman untuk mengawakili situs publik (publik.html) langsung dari
+// aplikasi:
+//   1. AKSES   : tautan situs publik — buka di tab baru / salin untuk dibagikan.
+//   2. MONITOR : statistik pesanan masuk lewat web (source='website',
+//                dibuat migration 014), feed pesanan terbaru, dan tabel
+//                lengkap dengan pencarian + filter status.
+// Halaman ikut menyegarkan diri lewat realtime (migration 011): setiap pesanan
+// baru dari situs langsung muncul + toast "Pesanan Baru dari Web".
+const { dbList } = __require('js/core/api.js');
+const { pageHeader, dataTable, stateBox, loadingBlock, toast } = __require('js/lib/ui.js');
+const { escapeHtml, fmtDateTime, fmtNumber, fmtRupiah, sanitizeSearch, timeAgo, truncate, badge } = __require('js/lib/utils.js');
+const { icon } = __require('js/lib/icons.js');
+
+const ORDER_STATUS = {
+  received: { label: 'Pesanan Masuk', cls: 'b-gray' },
+  in_production: { label: 'Produksi', cls: 'b-blue' },
+  in_qa: { label: 'QA', cls: 'b-purple' },
+  awaiting_approval: { label: 'Menunggu Persetujuan', cls: 'b-orange' },
+  in_launch: { label: 'Publikasi', cls: 'b-navy' },
+  in_marketing: { label: 'Pemasaran', cls: 'b-orange' },
+  fulfillment: { label: 'Serah Terima', cls: 'b-blue' },
+  completed: { label: 'Selesai', cls: 'b-green' },
+  cancelled: { label: 'Dibatalkan', cls: 'b-red' },
+};
+
+const PRODUCT_TYPE = {
+  ebook: 'E-book', article_pack: 'Paket Artikel', design_pack: 'Paket Desain',
+  online_course: 'Kelas Online', template_pack: 'Paket Template', other: 'Lainnya',
+};
+
+/** URL absolut situs publik — benar untuk file://, subpath GitHub Pages, Vercel. */
+function publicSiteUrl() {
+  try { return new URL('publik.html', document.baseURI).href; }
+  catch { return 'publik.html'; }
+}
+
+async function render(root) {
+  const siteUrl = publicSiteUrl();
+
+  root.innerHTML = `
+    ${pageHeader('Web Publik',
+      'Akses & pantau situs pemesanan publik Anda (publik.html) — pesanan masuk langsung dari web tampil di sini secara real-time.',
+      `<a class="btn btn-primary" id="btn-open-site" href="publik.html" target="_blank" rel="noopener">${icon('external')} Buka Situs Publik</a>`)}
+    <div id="wm-body">${loadingBlock('Memuat data pesanan web…')}</div>`;
+
+  document.getElementById('btn-open-site')?.addEventListener('click', (e) => {
+    // biarkan <a target=_blank> bekerja; hanya cegah bila file:// gagal
+    if (location.protocol === 'file:') { e.preventDefault(); window.open(siteUrl, '_blank'); }
+  });
+
+  const body = document.getElementById('wm-body');
+
+  // ---- Ambil seluruh pesanan web (untuk statistik + feed) ----
+  let rows = [];
+  let loadErr = null;
+  try {
+    rows = (await dbList('sales_orders', {
+      select: 'id, order_number, customer_name, customer_email, product_title, product_type, agreed_price, currency, status, source, created_at',
+      eq: { source: 'website' },
+      order: ['created_at', false],
+      limit: 500,
+    })).rows;
+  } catch (err) {
+    loadErr = err;
+  }
+
+  if (loadErr) {
+    const hint = /PGRST|relation|does not exist|permission|denied|insecure/i.test(String(loadErr.message ?? loadErr))
+      ? 'Tabel pesanan belum tersedia — pastikan <strong>migrasi 006</strong> (pesanan) dan <strong>014</strong> (pemesanan publik) sudah dijalankan di Supabase SQL Editor.'
+      : String(loadErr.message ?? loadErr);
+    body.innerHTML = `<div class="card">${stateBox(hint, 'Gagal memuat pesanan web', 'alert')}</div>`;
+    return;
+  }
+
+  // ---- Statistik ----
+  const total = rows.length;
+  const active = rows.filter((r) => !['completed', 'cancelled'].includes(r.status)).length;
+  const done = rows.filter((r) => r.status === 'completed').length;
+  const cancelled = rows.filter((r) => r.status === 'cancelled').length;
+  const doneRevenue = rows.filter((r) => r.status === 'completed')
+    .reduce((s, r) => s + Number(r.agreed_price ?? 0), 0);
+  const todayCount = rows.filter((r) => new Date(r.created_at).toDateString() === new Date().toDateString()).length;
+
+  const stat = (ico, color, value, label, sub) => `
+    <div class="card stat-mini" style="border-top:3px solid ${color}">
+      <div style="display:flex;gap:10px;align-items:center">
+        <span class="stat-ico" style="color:${color}">${icon(ico)}</span>
+        <div>
+          <div style="font-size:22px;font-weight:800">${value}</div>
+          <div class="muted small" style="margin-top:2px">${label}</div>
+        </div>
+      </div>
+      <div class="muted small" style="margin-top:8px">${sub}</div>
+    </div>`;
+
+  // ---- Feed pesanan terbaru ----
+  const feedHtml = rows.length ? rows.slice(0, 8).map((r) => `
+    <div class="flex-between" style="background:var(--surface);border-radius:8px;padding:9px 12px">
+      <div style="min-width:0">
+        <div style="font-size:13px;font-weight:600">${escapeHtml(truncate(r.product_title, 48))}</div>
+        <div class="muted small"><code class="inline">${escapeHtml(r.order_number)}</code> · ${escapeHtml(r.customer_name)} · ${timeAgo(r.created_at)}</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex:none">
+        <span class="small">${escapeHtml(fmtRupiah(r.agreed_price))}</span>
+        ${badge(ORDER_STATUS, r.status)}
+      </div>
+    </div>`).join('')
+    : '<p class="muted small">Belum ada pesanan dari web. Bagikan tautan situs publik Anda untuk mulai menerima pesanan.</p>';
+
+  // ---- Render utama ----
+  body.innerHTML = `
+    <div class="card">
+      <div class="flex-between" style="flex-wrap:wrap;gap:12px">
+        <div>
+          <div class="card-title">Tautan Situs Publik Anda</div>
+          <div class="card-sub" style="margin-bottom:0">Bagikan tautan ini ke pelanggan — mereka bisa memesan &amp; melacak pesanan tanpa akun.</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <code class="inline" id="wm-site-url" style="font-size:12.5px;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(siteUrl)}</code>
+          <button class="btn btn-xs btn-outline" id="btn-copy-site">${icon('file')} Salin Tautan</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 mt">
+      ${stat('zap', 'var(--orange-500)', fmtNumber(total), 'Pesanan dari Web', `${todayCount} masuk hari ini`)}
+      ${stat('clock', 'var(--blue-600)', fmtNumber(active), 'Sedang Berjalan', `dalam pipeline 9 tahap`)}
+      ${stat('check', 'var(--success)', fmtNumber(done), 'Selesai', `${cancelled} dibatalkan`)}
+      ${stat('wallet', 'var(--purple)', fmtRupiah(doneRevenue), 'Nilai Pesanan Selesai', 'nilai agreed_price pesanan web yang selesai')}
+    </div>
+
+    <div class="card mt">
+      <div class="flex-between">
+        <div>
+          <div class="card-title">Pesanan Masuk Terbaru</div>
+          <div class="card-sub" style="margin-bottom:0">Diperbarui otomatis — pesanan baru dari situs langsung muncul di sini.</div>
+        </div>
+        <span class="chip chip-live"><span class="live-dot"></span>LIVE</span>
+      </div>
+      <div class="stack mt">${feedHtml}</div>
+    </div>
+
+    <div class="card mt">
+      <div class="card-title">Semua Pesanan Web</div>
+      <div class="card-sub">Klik baris untuk membuka detail pesanan di Order &amp; Production Pipeline.</div>
+      <div id="wm-table" class="mt"></div>
+    </div>`;
+
+  document.getElementById('btn-copy-site')?.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(siteUrl);
+      toast('Tautan tersalin', 'Bagikan ke pelanggan Anda via WhatsApp, email, atau media sosial.', 'success');
+    } catch {
+      // clipboard ditolak (mis. file:// / izin browser) — tampilkan untuk disalin manual
+      const el = document.getElementById('wm-site-url');
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      const sel = getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(r);
+      toast('Clipboard ditolak', 'Tautan telah diseleksi — salin manual dengan Ctrl/Cmd+C.', 'warning');
+    }
+  });
+
+  // ---- Tabel lengkap (paginasi + pencarian + filter status) ----
+  dataTable(document.getElementById('wm-table'), {
+    columns: [
+      { key: 'order_number', label: 'Nomor', render: (r) => `<code class="inline">${escapeHtml(r.order_number)}</code>
+        <div class="muted small">${fmtDateTime(r.created_at)}</div>` },
+      { key: 'customer_name', label: 'Pelanggan', tdClass: 't-main', render: (r) => `
+        <div style="font-weight:600">${escapeHtml(r.customer_name)}</div>
+        <div class="muted small">${escapeHtml(r.customer_email ?? '—')}</div>` },
+      { key: 'product_title', label: 'Produk', render: (r) => `
+        <div>${escapeHtml(truncate(r.product_title, 46))}</div>
+        <div class="muted small">${escapeHtml(PRODUCT_TYPE[r.product_type] ?? r.product_type ?? '—')}</div>` },
+      { key: 'agreed_price', label: 'Nilai', render: (r) => `<strong>${escapeHtml(fmtRupiah(r.agreed_price))}</strong>
+        <div class="muted small">${escapeHtml(r.currency ?? 'IDR')}</div>` },
+      { key: 'status', label: 'Status', render: (r) => badge(ORDER_STATUS, r.status) },
+    ],
+    searchPlaceholder: 'Cari nomor pesanan / pelanggan / produk…',
+    emptyMessage: 'Belum ada pesanan dari web. Bagikan tautan situs publik di atas untuk mulai menerima pesanan.',
+    emptyIcon: 'external',
+    pageSize: 10,
+    filters: [
+      { key: 'status', label: 'Status', options: Object.entries(ORDER_STATUS).map(([v, d]) => ({ value: v, label: d.label })) },
+    ],
+    rowActions: (r) => `<a class="btn btn-xs btn-outline" href="#/orders/${r.id}">${icon('eye')} Detail</a>`,
+    onRowClick: (r) => { location.hash = `#/orders/${r.id}`; },
+    fetchData: async ({ page, pageSize, search, filters }) => {
+      const q = {
+        select: 'id, order_number, customer_name, customer_email, product_title, product_type, agreed_price, currency, status, created_at',
+        eq: { source: 'website' },
+        count: true, order: ['created_at', false], limit: pageSize, offset: (page - 1) * pageSize,
+      };
+      if (filters.status) q.eq = { source: 'website', status: filters.status };
+      if (search) {
+        const t = sanitizeSearch(search);
+        if (t) q.or = [`order_number.ilike.%${t}%`, `customer_name.ilike.%${t}%`, `product_title.ilike.%${t}%`, `customer_email.ilike.%${t}%`].join(',');
+      }
+      return dbList('sales_orders', q);
+    },
+  });
+}
+
+/*__exports__ js/modules/web-monitor.js*/
+Object.assign(exports, { render: render });
+});
 __define('js/modules/clients.js', function (module, exports, __require) {
 // GENORA DIGITAL — Modul: Client Management (domain komersial)
 // Klien terdaftar OTOMATIS: setiap pesanan baru dicocokkan berdasarkan
@@ -6390,7 +6625,8 @@ Object.assign(exports, { render: render });
 });
 __define('js/modules/settings.js', function (module, exports, __require) {
 // GENORA DIGITAL — Modul: System Settings
-// Tab: Profil Saya, Pengguna (Owner/Admin), Preferensi Sistem (Owner/Admin),
+// Tab: Profil Saya, Identitas Perusahaan (Owner/Admin: logo + identitas),
+//      Pengguna (Owner/Admin), Preferensi Sistem (Owner/Admin),
 //      Status Konfigurasi (cek secrets backend), Tentang.
 const { dbList, dbUpdate, edge, getSb } = __require('js/core/api.js');
 const { store } = __require('js/core/store.js');
@@ -6398,16 +6634,17 @@ const { can } = __require('js/core/rbac.js');
 const { pageHeader, confirmDialog, toast, stateBox } = __require('js/lib/ui.js');
 const { escapeHtml, fmtDateTime } = __require('js/lib/utils.js');
 const { icon } = __require('js/lib/icons.js');
-const { roleLabel, updateMyProfile, changePassword } = __require('js/core/auth.js');
+const { roleLabel, updateMyProfile, changePassword, loadSettings } = __require('js/core/auth.js');
 const { APP_VERSION } = __require('js/config.js');
 
 async function render(root) {
   const role = store.profile?.role;
 
   root.innerHTML = `
-    ${pageHeader('System Settings', 'Profil akun, manajemen pengguna, preferensi sistem, dan status konfigurasi backend.')}
+    ${pageHeader('System Settings', 'Profil akun, identitas perusahaan, manajemen pengguna, preferensi sistem, dan status konfigurasi backend.')}
     <div class="tabs" id="set-tabs">
       <button class="tab-btn active" data-tab="profile">Profil Saya</button>
+      ${can.settingsWrite(role) ? '<button class="tab-btn" data-tab="identity">Identitas Perusahaan</button>' : ''}
       ${can.userManage(role) ? '<button class="tab-btn" data-tab="users">Pengguna</button>' : ''}
       ${can.settingsWrite(role) ? '<button class="tab-btn" data-tab="prefs">Preferensi Sistem</button>' : ''}
       <button class="tab-btn" data-tab="health">Status Konfigurasi</button>
@@ -6418,6 +6655,7 @@ async function render(root) {
   const body = document.getElementById('set-body');
   const renderTab = async (tab) => {
     if (tab === 'profile') renderProfileTab(body);
+    else if (tab === 'identity') renderIdentityTab(body);
     else if (tab === 'users') await renderUsersTab(body);
     else if (tab === 'prefs') await renderPrefsTab(body);
     else if (tab === 'health') await renderHealthTab(body);
@@ -6481,6 +6719,147 @@ function renderProfileTab(body) {
       toast('Kata sandi diperbarui', '', 'success');
     } catch (err) {
       toast('Gagal', err.message, 'error');
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// IDENTITAS PERUSAHAAN: logo (Storage bucket company-assets) + data identitas
+// ---------------------------------------------------------------------------
+const LOGO_MIME = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/svg+xml': 'svg', 'image/webp': 'webp' };
+const LOGO_MAX_BYTES = 2 * 1024 * 1024; // 2 MB — samakan dgn file_size_limit bucket
+
+function logoPreviewHtml(logoUrl, objectUrl) {
+  const src = objectUrl ?? logoUrl;
+  if (src) {
+    return `<img src="${escapeHtml(src)}" alt="Pratinjau logo"
+      style="max-width:132px;max-height:132px;border-radius:14px;border:1px solid var(--border);padding:10px;background:#fff;object-fit:contain" />`;
+  }
+  return `<div style="width:132px;height:132px;border-radius:14px;background:var(--surface);border:1.5px dashed var(--border-strong);display:flex;align-items:center;justify-content:center;color:#94A3B8;font-size:42px;font-weight:800">G</div>`;
+}
+
+function renderIdentityTab(body) {
+  const idt = store.settings.company_identity ?? {};
+  const v = (k) => escapeHtml(idt?.[k] ?? '');
+  body.innerHTML = `
+    <div class="split-even">
+      <div class="card">
+        <div class="card-title">Logo Perusahaan</div>
+        <div class="card-sub">Tampil di sidebar aplikasi dan situs publik Anda.</div>
+        <div id="logo-preview" style="margin:14px 0">${logoPreviewHtml(idt.logo_url)}</div>
+        <input type="file" id="f-logo" accept="image/png,image/jpeg,image/svg+xml,image/webp" class="hidden" />
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-outline" id="btn-pick-logo">${icon('edit')} Pilih Logo…</button>
+          ${idt.logo_url ? `<button class="btn btn-ghost" id="btn-remove-logo">${icon('trash')} Hapus Logo</button>` : ''}
+        </div>
+        <p class="muted small mt">${icon('alert')} PNG/JPG/SVG/WebP, maksimal 2 MB. Disarankan rasio 1:1 (min. 128×128px).
+        Logo diunggah ke bucket publik <code class="inline">company-assets</code> — jalankan <strong>migrasi 015</strong> bila belum.
+        <strong>Jangan unggah file rahasia</strong> — bucket ini publik by design.</p>
+      </div>
+      <div class="card">
+        <div class="card-title">Identitas Perusahaan</div>
+        <div class="card-sub">Nama, tagline, dan kontak — dipakai di aplikasi &amp; situs publik (publik.html).</div>
+        <div class="field"><label>Nama Perusahaan</label><input id="f-idt-name" value="${v('company_name')}" placeholder="Contoh: PT Maju Digital Nusantara"/></div>
+        <div class="field"><label>Tagline</label><input id="f-idt-tagline" value="${v('tagline')}" placeholder="Contoh: Produksi digital otomatis oleh tim AI"/></div>
+        <div class="form-row">
+          <div class="field"><label>Telepon</label><input id="f-idt-phone" value="${v('phone')}" placeholder="021-..."/></div>
+          <div class="field"><label>WhatsApp</label><input id="f-idt-wa" value="${v('whatsapp')}" placeholder="62812..."/></div>
+        </div>
+        <div class="form-row">
+          <div class="field"><label>Email</label><input id="f-idt-email" value="${v('email')}" placeholder="halo@perusahaan.com"/></div>
+          <div class="field"><label>Website</label><input id="f-idt-website" value="${v('website')}" placeholder="perusahaan.com"/></div>
+        </div>
+        <div class="form-row">
+          <div class="field"><label>Instagram (opsional)</label><input id="f-idt-ig" value="${v('instagram')}" placeholder="@akun"/></div>
+          <div class="field"><label>&nbsp;</label></div>
+        </div>
+        <div class="field"><label>Alamat</label><textarea id="f-idt-address" style="min-height:64px" placeholder="Alamat lengkap perusahaan">${v('address')}</textarea></div>
+        <button class="btn btn-primary" id="btn-save-identity">${icon('check')} Simpan Identitas</button>
+        <p class="muted small mt">Bila diisi, nama perusahaan menggantikan "GENORA DIGITAL" pada situs publik Anda; logo menggantikan tanda "G" di sidebar aplikasi.</p>
+      </div>
+    </div>`;
+
+  let logoFile = null;       // file logo baru yang dipilih (belum diunggah)
+  let logoRemoved = false;   // true bila pengguna menghapus logo yang ada
+  const preview = document.getElementById('logo-preview');
+  const fileInput = document.getElementById('f-logo');
+
+  document.getElementById('btn-pick-logo').addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => {
+    const f = fileInput.files?.[0];
+    if (!f) return;
+    if (!LOGO_MIME[f.type]) {
+      toast('Format tidak didukung', 'Gunakan PNG, JPG, SVG, atau WebP.', 'warning');
+      fileInput.value = '';
+      return;
+    }
+    if (f.size > LOGO_MAX_BYTES) {
+      toast('File terlalu besar', 'Maksimal 2 MB — kompres dulu logonya.', 'warning');
+      fileInput.value = '';
+      return;
+    }
+    logoFile = f;
+    logoRemoved = false;
+    preview.innerHTML = logoPreviewHtml(null, URL.createObjectURL(f));
+    toast('Logo siap disimpan', 'Klik "Simpan Identitas" untuk mengunggah ke server.', 'info');
+  });
+
+  document.getElementById('btn-remove-logo')?.addEventListener('click', () => {
+    logoFile = null;
+    logoRemoved = true;
+    fileInput.value = '';
+    preview.innerHTML = logoPreviewHtml(null);
+    toast('Logo dihapus', 'Klik "Simpan Identitas" untuk menerapkan.', 'info');
+  });
+
+  document.getElementById('btn-save-identity').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    const get = (id) => document.getElementById(id).value.trim();
+    const payload = {
+      company_name: get('f-idt-name') || null,
+      tagline: get('f-idt-tagline') || null,
+      phone: get('f-idt-phone') || null,
+      whatsapp: get('f-idt-wa') || null,
+      email: get('f-idt-email') || null,
+      website: get('f-idt-website') || null,
+      instagram: get('f-idt-ig') || null,
+      address: get('f-idt-address') || null,
+      logo_path: idt.logo_path ?? null,
+      logo_url: idt.logo_url ?? null,
+    };
+    if (payload.website && !/^https?:\/\//i.test(payload.website)) payload.website = 'https://' + payload.website;
+
+    btn.disabled = true;
+    try {
+      // 1) Unggah logo baru (bila dipilih)
+      if (logoFile) {
+        const ext = LOGO_MIME[logoFile.type];
+        const path = `logo.${ext}`;
+        const { error: upErr } = await getSb()
+          .storage.from('company-assets')
+          .upload(path, logoFile, { upsert: true, contentType: logoFile.type });
+        if (upErr) throw new Error(String(upErr.message ?? upErr) + ' — pastikan migrasi 015 (bucket company-assets) sudah dijalankan.');
+        const { data: pub } = getSb().storage.from('company-assets').getPublicUrl(path);
+        payload.logo_path = path;
+        // cache-buster: URL sama setelah re-upload — param ?v= memaksa browser memuat logo baru
+        payload.logo_url = pub?.publicUrl ? pub.publicUrl + '?v=' + Date.now() : null;
+      } else if (logoRemoved) {
+        payload.logo_path = null;
+        payload.logo_url = null;
+      }
+
+      // 2) Simpan identitas ke app_settings
+      await dbUpdate('app_settings', 'company_identity', { value: payload, updated_by: store.user?.id ?? null }, 'key');
+      // 3) Segarkan store — event settings:loaded otomatis memperbarui sidebar
+      await loadSettings();
+      logoFile = null;
+      logoRemoved = false;
+      toast('Identitas tersimpan', 'Logo & identitas kini dipakai di aplikasi dan situs publik.', 'success');
+      renderIdentityTab(body); // re-render: pratinjau & tombol sesuai kondisi tersimpan
+    } catch (err) {
+      toast('Gagal menyimpan identitas', String(err?.message ?? err), 'error');
+    } finally {
+      btn.disabled = false;
     }
   });
 }
@@ -6854,7 +7233,7 @@ const { store, emit, on } = __require('js/core/store.js');
 const { toast } = __require('js/lib/ui.js');
 const { renderRoute, refreshNavBadges } = __require('js/core/router.js');
 const { loadUnread } = __require('js/core/notifications.js');
-const { fmtRupiah } = __require('js/lib/utils.js');
+const { fmtRupiah, truncate } = __require('js/lib/utils.js');
 
 const TABLES = [
   'notifications', 'approvals', 'sales_orders', 'order_stages', 'ai_tasks',
@@ -6865,11 +7244,11 @@ const TABLES = [
 const TABLE_MODULES = {
   notifications: [],
   approvals: ['approvals', 'dashboard'],
-  sales_orders: ['orders', 'dashboard'],
-  order_stages: ['orders', 'dashboard'],
+  sales_orders: ['orders', 'dashboard', 'web-monitor'],
+  order_stages: ['orders', 'dashboard', 'web-monitor'],
   ai_tasks: ['tasks', 'dashboard'],
   products: ['orders'],
-  order_deliveries: ['orders'],
+  order_deliveries: ['orders', 'web-monitor'],
   clients: ['clients'],
   invoices: ['invoices', 'revenue'],
   payments: ['invoices', 'revenue'],
@@ -6916,6 +7295,10 @@ function handleChange(table, payload) {
     }
     emit('realtime:approvals', { event: eventType, row });
   } else if (table === 'sales_orders') {
+    // Pesanan baru dari situs publik -> notifikasi monitoring web (web-monitor)
+    if (eventType === 'INSERT' && row && row.source === 'website') {
+      toast('Pesanan Baru dari Web', `${row.order_number ?? ''} — ${truncate(row.product_title ?? 'Produk baru', 60)} masuk lewat situs publik.`, 'success');
+    }
     if (eventType === 'UPDATE' && row && ORDER_STATUS_LABEL[row.status]) {
       toast('Status Pesanan Berubah', `Pesanan ${(row.order_number ?? '').replace(/^ORD-/, '')} kini: ${ORDER_STATUS_LABEL[row.status]}.`, 'info');
     }

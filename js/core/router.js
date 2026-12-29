@@ -13,6 +13,7 @@ import * as aiEmployees from '../modules/ai-employees.js';
 import * as instructions from '../modules/instructions.js';
 import * as tasks from '../modules/tasks.js';
 import * as orders from '../modules/orders.js';
+import * as webMonitor from '../modules/web-monitor.js';
 import * as clients from '../modules/clients.js';
 import * as invoices from '../modules/invoices.js';
 import * as revenue from '../modules/revenue.js';
@@ -27,6 +28,7 @@ import * as settings from '../modules/settings.js';
 const MODULE_IMPL = {
   dashboard, organization, departments, positions,
   'ai-employees': aiEmployees, instructions, tasks, orders,
+  'web-monitor': webMonitor,
   clients, invoices, revenue, workspace,
   collaboration, approvals, performance, usage, logs, settings,
 };
@@ -43,6 +45,7 @@ const ROUTES = [
   { pattern: '#/tasks/:id', module: 'tasks' },
   { pattern: '#/orders', module: 'orders' },
   { pattern: '#/orders/:id', module: 'orders' },
+  { pattern: '#/web-monitor', module: 'web-monitor' },
   { pattern: '#/clients', module: 'clients' },
   { pattern: '#/invoices', module: 'invoices' },
   { pattern: '#/invoices/:id', module: 'invoices' },

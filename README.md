@@ -22,6 +22,8 @@
 | AI Task Management | Delegasi, filter, pencarian, detail lengkap: hasil, timeline log, token, biaya, rating |
 | Order & Production Pipeline | **Pipeline bisnis end-to-end**: pemesanan → riset → blueprint → produksi → desain → QA → persetujuan CEO → publikasi → pemasaran → serah terima — dijalankan otomatis tim AI |
 | **Situs Publik (publik.html)** | **Halaman pemesanan untuk umum** (tanpa akun): katalog layanan + harga, form pesanan langsung masuk pipeline, **Lacak Pesanan** (timeline 9 tahap) + unduh file serah terima via tautan aman 7 hari |
+| **Web Publik (monitoring)** | **Akses & pantau situs publik dari dalam aplikasi**: tautan siap-salin, statistik pesanan web, feed pesanan masuk real-time (toast saat pesanan baru), tabel lengkap + filter |
+| **Identitas & Logo Perusahaan** | **Upload logo + identitas dari Settings** (migrasi 015): logo tampil di sidebar aplikasi & situs publik; nama perusahaan, tagline, kontak otomatis menggantikan bawaan |
 | Client Management | Database klien — **terdaftar otomatis** dari setiap pesanan (cocok email/nama), riwayat pesanan & invoice per klien |
 | Invoice Management | **Tagihan otomatis saat pesanan selesai** (INV-, jatuh tempo +14 hari) + pencatatan pembayaran transfer/QRIS/e-wallet/tunai |
 | Revenue Dashboard | Pendapatan nyata: total & bulan ini, piutang, invoice jatuh tempo, tren 12 bulan, distribusi per tipe produk, top klien |
@@ -68,7 +70,7 @@ genora-digital/
 │   ├── app.js                  # Bootstrap: auth, shell, wiring, form setup
 │   ├── lib/                    # utils, icons SVG, ui-kit, charts, markdown
 │   ├── core/                   # api, store, rbac, auth, notifications, router, automation, realtime
-│   └── modules/                # 18 modul aplikasi (satu file per modul)
+│   └── modules/                # 19 modul aplikasi (satu file per modul)
 ├── scripts/
 │   └── build_bundle.py         # Bundler js/ -> genora-bundle.js (+ update ?v= otomatis)
 ├── .github/workflows/
@@ -90,7 +92,8 @@ genora-digital/
 │   │   ├── 011_realtime.sql          # Realtime: 10 tabel ke publication supabase_realtime
 │   │   ├── 012_gemini_model_update.sql # Migrasi model Gemini lama -> gemini-3.5-flash-lite
 │   │   ├── 013_switch_openai_to_gemini.sql # Alihkan sisa karyawan OpenAI (AI006/AI008/AI015) ke Gemini
-│   │   └── 014_public_ordering.sql   # Situs publik: RPC pesan + lacak (anon), anti-spam, klien otomatis
+│   │   ├── 014_public_ordering.sql   # Situs publik: RPC pesan + lacak (anon), anti-spam, klien otomatis
+│   │   └── 015_web_monitor_identity.sql # Logo perusahaan (bucket publik) + identitas + RPC identitas situs
 │   ├── functions/              # versi multi-file (untuk Supabase CLI)
 │   │   ├── _shared/            # cors, supabase (auth+rate limit), providers, ai-core, collab
 │   │   ├── ai-orchestrator/    # Perintah CEO -> routing -> task
@@ -117,7 +120,7 @@ genora-digital/
 
 ## Mulai Cepat
 
-1. **Buat proyek Supabase** → jalankan migration pada `supabase/migrations/` via SQL Editor (urut 001→014; 001 hanya untuk instalasi baru).
+1. **Buat proyek Supabase** → jalankan migration pada `supabase/migrations/` via SQL Editor (urut 001→015; 001 hanya untuk instalasi baru).
 2. **Masukkan kredensial** — cara termudah: buka aplikasi → isi **form di layar "Selesaikan Konfigurasi"** (tersimpan di browser, tanpa edit file). Alternatif: isi `js/config.user.js`.
 3. **Set secrets AI** → `supabase secrets set GEMINI_API_KEY=... OPENAI_API_KEY=...` (atau set di Supabase Dashboard → Edge Functions → Secrets).
 4. **Deploy Edge Functions**:

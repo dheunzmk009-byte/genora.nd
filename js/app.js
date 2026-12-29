@@ -9,7 +9,7 @@ import { startRealtime, stopRealtime } from './core/realtime.js';
 import { startAutomation, stopAutomation } from './core/automation.js';
 import { toast } from './lib/ui.js';
 import { icon, hydrateIcons } from './lib/icons.js';
-import { initials } from './lib/utils.js';
+import { initials, escapeHtml } from './lib/utils.js';
 import { destroyAllCharts } from './lib/charts.js';
 
 let authMode = 'login';
@@ -147,6 +147,7 @@ async function enterApp(user) {
     show('app-shell');
     buildNav();
     renderUserCard();
+    applyBrandIdentity();
     await initRouter();
     startNotifications();
     // Realtime: data hidup tanpa refresh (WebSocket postgres_changes)
@@ -186,6 +187,22 @@ function renderUserCard() {
   document.getElementById('sidebar-user-role').textContent = roleLabel(store.profile?.role);
   document.getElementById('sidebar-avatar').textContent = initials(name);
   document.getElementById('topbar-avatar').textContent = initials(name);
+}
+
+// ---------------------------------------------------------------------------
+// Branding: logo & nama perusahaan (System Settings -> Identitas Perusahaan)
+// ---------------------------------------------------------------------------
+function applyBrandIdentity() {
+  const idt = store.settings?.company_identity;
+  const mark = document.getElementById('brand-mark');
+  const name = document.getElementById('brand-name');
+  if (!mark) return; // halaman tanpa shell (auth/setup) — skip
+  if (idt?.logo_url) {
+    mark.innerHTML = `<img src="${escapeHtml(idt.logo_url)}" alt="Logo perusahaan" style="width:100%;height:100%;object-fit:contain;border-radius:inherit;display:block" />`;
+  } else {
+    mark.textContent = 'G';
+  }
+  if (name) name.textContent = idt?.company_name || 'GENORA';
 }
 
 // ---------------------------------------------------------------------------
@@ -302,6 +319,7 @@ function wireShell() {
     on('settings:loaded', () => {
       const chip = document.getElementById('chip-provider');
       if (chip) chip.textContent = store.providerChip || 'AI backend';
+      applyBrandIdentity(); // logo/nama perusahaan baru tersimpan -> sidebar ikut
     });
   });
 }

@@ -186,7 +186,7 @@ Lalu perbarui **Site URL** Supabase (langkah a).
 
 ## 5. Checklist Produksi
 
-- [ ] Migration 001–007 sudah dijalankan di proyek Supabase produksi (001 hanya instalasi baru)
+- [ ] Migration 001–015 sudah dijalankan di proyek Supabase produksi (001 hanya instalasi baru)
 - [ ] Edge Functions terdeploy + secrets GEMINI/OPENAI tersedia
 - [ ] `Authentication → URL Configuration` mengarah ke domain Vercel
 - [ ] Akun pertama (Owner/CEO) dibuat, konfirmasi email (bila aktif) selesai

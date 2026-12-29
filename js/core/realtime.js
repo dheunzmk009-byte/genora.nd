@@ -15,7 +15,7 @@ import { store, emit, on } from './store.js';
 import { toast } from '../lib/ui.js';
 import { renderRoute, refreshNavBadges } from './router.js';
 import { loadUnread } from './notifications.js';
-import { fmtRupiah } from '../lib/utils.js';
+import { fmtRupiah, truncate } from '../lib/utils.js';
 
 const TABLES = [
   'notifications', 'approvals', 'sales_orders', 'order_stages', 'ai_tasks',
@@ -26,11 +26,11 @@ const TABLES = [
 const TABLE_MODULES = {
   notifications: [],
   approvals: ['approvals', 'dashboard'],
-  sales_orders: ['orders', 'dashboard'],
-  order_stages: ['orders', 'dashboard'],
+  sales_orders: ['orders', 'dashboard', 'web-monitor'],
+  order_stages: ['orders', 'dashboard', 'web-monitor'],
   ai_tasks: ['tasks', 'dashboard'],
   products: ['orders'],
-  order_deliveries: ['orders'],
+  order_deliveries: ['orders', 'web-monitor'],
   clients: ['clients'],
   invoices: ['invoices', 'revenue'],
   payments: ['invoices', 'revenue'],
@@ -77,6 +77,10 @@ function handleChange(table, payload) {
     }
     emit('realtime:approvals', { event: eventType, row });
   } else if (table === 'sales_orders') {
+    // Pesanan baru dari situs publik -> notifikasi monitoring web (web-monitor)
+    if (eventType === 'INSERT' && row && row.source === 'website') {
+      toast('Pesanan Baru dari Web', `${row.order_number ?? ''} — ${truncate(row.product_title ?? 'Produk baru', 60)} masuk lewat situs publik.`, 'success');
+    }
     if (eventType === 'UPDATE' && row && ORDER_STATUS_LABEL[row.status]) {
       toast('Status Pesanan Berubah', `Pesanan ${(row.order_number ?? '').replace(/^ORD-/, '')} kini: ${ORDER_STATUS_LABEL[row.status]}.`, 'info');
     }

@@ -377,6 +377,46 @@
   }
 
   // ==========================================================================
+  // Identitas perusahaan dari database (migrasi 015) — logo, nama, kontak.
+  // Dipanggil hanya bila backend terhubung; gagal = diam (tampilkan bawaan).
+  // ==========================================================================
+  async function applySiteIdentity() {
+    if (!sb) return;
+    try {
+      var res = await sb.rpc('rpc_public_site_identity');
+      if (res && res.error) return;
+      var d = (res && res.data) || null;
+      if (!d) return;
+      var name = String(d.company_name || '').trim();
+      var mark = $('pub-brand-mark');
+      var nameEl = $('pub-brand-name');
+      var foot = $('pub-foot-name');
+
+      if (d.logo_url && mark) {
+        mark.innerHTML = '<img src="' + esc(d.logo_url) + '" alt="Logo perusahaan" style="width:100%;height:100%;object-fit:contain;border-radius:inherit;display:block" />';
+      }
+      if (name) {
+        if (nameEl) nameEl.textContent = name;
+        if (foot) foot.textContent = '\u00A9 2026 ' + name + ' — Diproduksi otomatis oleh tim AI';
+        document.title = name + ' — Produksi Digital Otomatis oleh Tim AI';
+      }
+      var fc = $('pub-foot-contact');
+      if (fc) {
+        var links = [];
+        if (d.website) {
+          var w = String(d.website);
+          if (!/^https?:\/\//i.test(w)) w = 'https://' + w;
+          links.push('<a href="' + esc(w) + '" target="_blank" rel="noopener">' + esc(String(d.website)) + '</a>');
+        }
+        if (d.whatsapp) links.push('<a href="https://wa.me/' + esc(String(d.whatsapp).replace(/[^0-9]/g, '')) + '" target="_blank" rel="noopener">WhatsApp</a>');
+        if (d.email) links.push('<a href="mailto:' + esc(String(d.email)) + '">' + esc(String(d.email)) + '</a>');
+        if (d.phone) links.push(esc(String(d.phone)));
+        fc.innerHTML = links.join(' &nbsp;·&nbsp; ');
+      }
+    } catch (_e) { /* identitas opsional — biarkan tampilan bawaan */ }
+  }
+
+  // ==========================================================================
   // Boot
   // ==========================================================================
   function boot() {
@@ -391,6 +431,7 @@
       disable('btn-order'); disable('btn-track');
       return;
     }
+    applySiteIdentity();
     prefillFromUrl();
   }
 
