@@ -102,6 +102,7 @@ Rumus: `cost = prompt_tokens/1jt × harga_input + completion_tokens/1jt × harga
   `next_attempt_at = now + 2^(attempt-1) menit`, maksimum `max_queue_attempts` (3).
   Proses otomatis via `process-queue` + pg_cron, atau manual via tombol **Coba Lagi**.
 - **Fallback model otomatis**: bila model utama ditolak provider ("not found / no longer available"), Edge Function mengulang panggilan dengan model cadangan dari daftar `GEMINI_FALLBACK_MODELS` (default: `gemini-3.5-flash-lite,gemini-2.5-flash-lite,gemini-2.0-flash`; dapat diganti lewat secret env dengan nama sama, dipisah koma).
+- **Fallback lintas-provider (OpenAI → Gemini)**: bila OpenAI gagal karena kredit/billing habis (mis. "You have no credits remaining"), kuota terlampaui, atau key bermasalah, Edge Function melanjutkan panggilan otomatis via Gemini (model cadangan utama) sehingga pekerjaan tetap jalan — matikan dengan secret env `AI_OPENAI_FALLBACK_GEMINI=0`.
 
 ## 6. Verifikasi Konfigurasi
 

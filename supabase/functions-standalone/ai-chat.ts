@@ -296,6 +296,16 @@ function isModelUnavailableError(message: string): boolean {
     || m.includes('invalid model') || m.includes('unknown model');
 }
 
+/** Deteksi error kredit/billing/kuota/key provider -> layak fallback lintas-provider. */
+function isBillingOrQuotaError(message: string): boolean {
+  const m = message.toLowerCase();
+  return m.includes('no credits') || m.includes('insufficient')
+    || m.includes('quota') || m.includes('billing') || m.includes('payment')
+    || m.includes('rate limit') || m.includes('too many requests')
+    || m.includes('resource_exhausted') || m.includes('invalid api key')
+    || m.includes('incorrect api key');
+}
+
 /** Titik masuk tunggal: panggil provider sesuai konfigurasi. */
 async function callAI(req: AIRequest): Promise<AIResponse> {
   if (req.provider === 'gemini') {
@@ -316,9 +326,30 @@ async function callAI(req: AIRequest): Promise<AIResponse> {
     }
     throw lastErr ?? new ProviderError('Gemini gagal dipanggil (semua model cadangan gagal).');
   }
+  // Fallback lintas-provider: bila OpenAI gagal karena kredit/billing habis,
+  // kuota terlampaui, atau key bermasalah, panggilan dilanjutkan otomatis via
+  // Gemini (model cadangan utama) supaya pekerjaan AI tidak berhenti.
+  // Matikan dengan secret env AI_OPENAI_FALLBACK_GEMINI=0.
+  const crossFallback = (Deno.env.get('AI_OPENAI_FALLBACK_GEMINI') ?? '1') !== '0';
   const key = Deno.env.get('OPENAI_API_KEY');
-  if (!key) throw new ProviderError('Secret OPENAI_API_KEY belum diatur di backend. Lihat docs/AI_PROVIDERS_SETUP.md.');
-  return await callOpenAI(req, key);
+  let openaiErr: ProviderError | null = null;
+  if (key) {
+    try {
+      return await callOpenAI(req, key);
+    } catch (err) {
+      openaiErr = err instanceof ProviderError ? err : new ProviderError(String(err));
+      if (!crossFallback || !isBillingOrQuotaError(openaiErr.message)) throw openaiErr;
+    }
+  } else {
+    openaiErr = new ProviderError('Secret OPENAI_API_KEY belum diatur di backend. Lihat docs/AI_PROVIDERS_SETUP.md.');
+    if (!crossFallback) throw openaiErr;
+  }
+  const geminiKey = Deno.env.get('GEMINI_API_KEY');
+  if (!geminiKey) throw openaiErr;
+  return await callGemini(
+    { ...req, provider: 'gemini', model: GEMINI_FALLBACK_MODELS[0] ?? 'gemini-3.5-flash-lite' },
+    geminiKey,
+  );
 }
 
 // ---------------------------------------------------------------------------

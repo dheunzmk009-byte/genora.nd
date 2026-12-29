@@ -266,6 +266,7 @@ aplikasi tetap normal dengan polling lama (indikator LIVE tidak menyala).
 | Invoice tidak terbit otomatis saat pesanan selesai | Migrasi 010 belum dijalankan, atau pesanan selesai **sebelum** migrasi — klik **Pulihkan Data Lama** di halaman Invoice |
 | Indikator LIVE tidak menyala / tetap OFFLINE | Jalankan `011_realtime.sql`; cek koneksi internet; Realtime perlu tabel terdaftar di publication `supabase_realtime` (dilakukan migrasi 011) |
 | Toast/perubahan tidak muncul real-time walau LIVE menyala | Tabel belum ditambahkan ke publication — jalankan ulang `011_realtime.sql` lalu refresh halaman |
+| Task gagal "OpenAI: You have no credits remaining" | Kredit akun OpenAI habis — isi kredit di platform.openai.com → Billing, **atau** alihkan karyawan AI ke Gemini (AI Employee Management → edit → Provider Gemini, model `gemini-3.5-flash-lite`), **atau** paste ulang Edge Function `autopilot` terbaru (fallback otomatis OpenAI → Gemini); akhiri dengan tombol **Coba Lagi** di task |
 
 ## Berikutnya
 
