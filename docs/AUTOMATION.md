@@ -180,6 +180,36 @@ Minta Revisi akan menampilkan pesan error RPC.
 **UI:** modul **Order & Production Pipeline** (daftar pesanan + detail
 9 tahap + katalog produk) dan kartu **Pipeline Perusahaan** di Dashboard.
 
+### 4.2 PESANAN PUBLIK — orang luar memesan sampai file terkirim (migration 014)
+
+Pintu masuk pelanggan TANPA akun: halaman **`publik.html`** (satu folder
+dengan index.html) berisi katalog layanan, form pesanan, dan Lacak Pesanan.
+
+```text
+Pengunjung publik.html → kirim form
+  → rpc_public_order_create (validasi + anti-spam 3/email/24 jam)
+     → sales_orders (source = website) + klien terdaftar otomatis
+     → trigger 006: 9 tahap + notifikasi "Pesanan Website Baru Masuk"
+  → autopilot mengerjakan tahap 1–5 → CEO setujui di tahap 6
+  → tahap 7–9 → paket serah terima siap di bucket Storage
+  → pelanggan buka Lacak Pesanan (rpc_track_order)
+     → timeline 9 tahap + tombol Unduh File
+  → Edge Function public-download (signed URL 7 hari,
+     hanya dengan pasangan nomor pesanan + email yang cocok)
+```
+
+- Pelanggan tidak perlu akun — cukup **nomor pesanan + email** untuk melacak;
+  nomor pesanan bersifat kapabilitas (tidak bisa mendaftar isi tabel orang lain).
+- Anti-spam bawaan: maksimal 3 pesanan per email per 24 jam, validasi ketat di
+  server, publik tidak punya akses langsung ke tabel pesanan (grant `select`/
+  `insert` anon dicabut — satu-satunya pintu adalah dua RPC di atas).
+- Daftar layanan & harga diatur di konstanta `KATALOG` dalam `js/publik.js`.
+- Notifikasi Owner berjudul **Pesanan Website Baru Masuk** dan menyebutkan
+  nama + email pelanggan; aktivitas tercatat sebagai `ORDER_RECEIVED` dari
+  *SITUS PUBLIK*.
+- Detail pesanan di dashboard kini menampilkan nomor WhatsApp pelanggan
+  (kolom baru `customer_phone`) — praktis untuk koordinasi revisi.
+
 ## 5. Otomasi 24/7 tanpa browser (opsional, disarankan produksi)
 
 Loop frontend kini hanya **cadangan**. Agar perusahaan tetap "hidup" 24/7

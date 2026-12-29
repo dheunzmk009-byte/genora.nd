@@ -19,6 +19,14 @@
 -- Idempoten: aman dijalankan ulang.
 -- ============================================================================
 
+-- Jaga-jaga: di lingkungan non-Supabase (mis. PostgreSQL lokal untuk uji)
+-- publication belum ada — dibuat dulu agar alter publication tidak gagal.
+-- Di Supabase publication `supabase_realtime` sudah tersedia sehingga
+-- blok ini tidak berpengaruh apa pun.
+do $$ begin
+  create publication supabase_realtime;
+exception when duplicate_object then null; end $$;
+
 do $$ begin
   alter publication supabase_realtime add table public.notifications;
 exception when duplicate_object then null; end $$;

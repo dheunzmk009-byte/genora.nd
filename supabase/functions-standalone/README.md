@@ -16,6 +16,7 @@ Cukup paste **satu file per fungsi** ke editor Dashboard lalu Save & Deploy.
 | `ai-chat.ts` | `ai-chat` |
 | `ai-collab-run.ts` | `ai-collab-run` |
 | `autopilot.ts` | `autopilot` (Company Autopilot) |
+| `public-download.ts` | `public-download` (gerbang unduh file untuk pelanggan situs publik — tanpa JWT, validasi nomor pesanan + email) |
 
 Untuk pengembangan berkelanjutan, gunakan Supabase CLI dengan folder
 `supabase/functions/` (multi-file, lihat docs/DEPLOYMENT.md bagian *Deploy Edge Functions*).

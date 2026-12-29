@@ -26,8 +26,10 @@ Dashboard → **SQL Editor** → *New query* → paste isi file → **Run**:
 | 10 | `supabase/migrations/010_commercial_domain.sql` | **Domain komersial**: tabel `clients` (`CL-`), `invoices` (`INV-`, terbit otomatis saat pesanan selesai), `payments` (`PAY-`, pendapatan), trigger taut-klien + buat-invoice + sinkron-status, penandaan jatuh tempo, RPC `rpc_revenue_stats` + `rpc_finance_backfill`, RLS |
 | 11 | `supabase/migrations/011_realtime.sql` | **Realtime**: daftarkan 10 tabel utama ke publication `supabase_realtime` + `replica identity full` — badge, toast, dan halaman menyegarkan dirinya tanpa refresh (tetap menghormati RLS) |
 | 12 | `supabase/migrations/012_gemini_model_update.sql` | **Pembaruan model Gemini**: Google menutup `gemini-2.5-flash` untuk pengguna baru — seluruh karyawan AI, model default, model orchestrator & harga estimasi dipindahkan ke `gemini-3.5-flash-lite` (idempoten) |
+| 13 | `supabase/migrations/013_switch_openai_to_gemini.sql` | **Seragamkan ke Gemini**: semua karyawan AI yang masih `openai` (AI006, AI008, AI015) dipindahkan ke `gemini/gemini-3.5-flash-lite` — tak lagi gagal saat kredit OpenAI habis (idempoten) |
+| 14 | `supabase/migrations/014_public_ordering.sql` | **Situs publik (Sprint 1)**: RPC `rpc_public_order_create` (pesanan publik tanpa akun, validasi + anti-spam 3 pesanan/email/24 jam, klien terdaftar otomatis), RPC `rpc_track_order` (lacak dengan pasangan nomor + email, timeline 9 tahap + paket serah terima), kolom `customer_phone`, pesan notifikasi khusus pesanan website, akses langsung anon ke tabel pesanan dicabut |
 
-`002`–`012` **idempoten** (drop-if-exists / `on conflict do nothing` / `exception when duplicate_object`) — aman dijalankan ulang
+`002`–`014` **idempoten** (drop-if-exists / `on conflict do nothing` / `exception when duplicate_object`) — aman dijalankan ulang
 bila ada yang gagal di tengah. `001` hanya untuk instalasi baru (tipe & tabel tidak boleh dibuat ulang).
 
 > **Otomasi perusahaan:** setelah migration `005` + `006` + `007` dan Edge Function `autopilot` dideploy,
@@ -38,7 +40,9 @@ bila ada yang gagal di tengah. `001` hanya untuk instalasi baru (tipe & tabel ti
 > **Minta Revisi** di gerbang persetujuan (pekerjaan kembali ke pegawai AI dengan catatan CEO,
 > tanpa membatalkan pesanan). Migration `009` melengkapi serah terima file produk via Storage;
 > `010` menghidupkan domain komersial (klien, invoice otomatis, pembayaran, pendapatan);
-> `011` mengaktifkan Realtime agar seluruh data hidup tanpa refresh.
+> `011` mengaktifkan Realtime agar seluruh data hidup tanpa refresh; `014` membuka pintu
+> pemesanan publik (situs `publik.html`): orang luar memesan tanpa akun, pesanan langsung
+> masuk pipeline, dan pelanggan melacak produksinya sendiri.
 > Panduan lengkap: [docs/AUTOMATION.md](AUTOMATION.md).
 
 > **Catatan perbaikan 42703:** fungsi audit trigger versi lama merujuk `new.job_title` secara

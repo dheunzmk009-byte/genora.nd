@@ -72,7 +72,8 @@ export async function render(root, params = {}) {
       manage
         ? 'Masukkan pesanan pelanggan — seluruh tahap produksi hingga pemasaran dikerjakan otomatis oleh tim AI dan berhenti di gerbang persetujuan Anda.'
         : 'Pantau perjalanan pesanan dari pemesanan, produksi, hingga pemasaran produk. Pembuatan pesanan hanya oleh Owner/Admin/Ops Manager.',
-      manage ? `<button class="btn btn-primary" id="btn-new-order">${icon('plus')} Pesanan Baru</button>` : '')}
+      `${manage ? `<button class="btn btn-primary" id="btn-new-order">${icon('plus')} Pesanan Baru</button>` : ''}
+       <a class="btn btn-outline" href="publik.html" target="_blank" rel="noopener" title="Buka halaman pemesanan publik (publik.html)">${icon('external')} Situs Publik</a>`)}
     <div id="pipe-stats" class="mb">${loadingBlock('Memuat status pipeline…')}</div>
     <div class="card">
       <div class="card-title">Daftar Pesanan</div>
@@ -255,7 +256,7 @@ export async function renderOrderPage(root, orderId) {
         <div class="card-title">Ringkasan Pesanan</div>
         <dl class="kv mt">
           <dt>Status</dt><dd>${badge(ORDER_STATUS, order.status)}</dd>
-          <dt>Pelanggan</dt><dd>${escapeHtml(order.customer_name)}${order.customer_email ? ` · ${escapeHtml(order.customer_email)}` : ''}</dd>
+          <dt>Pelanggan</dt><dd>${escapeHtml(order.customer_name)}${order.customer_email ? ` · ${escapeHtml(order.customer_email)}` : ''}${order.customer_phone ? ` · ${escapeHtml(order.customer_phone)}` : ''}</dd>
           <dt>Produk</dt><dd>${escapeHtml(order.product_title)} (${escapeHtml(PRODUCT_TYPE[order.product_type] ?? order.product_type)})</dd>
           <dt>Nilai</dt><dd>${escapeHtml(rupiah(order.agreed_price))} × ${fmtNumber(order.quantity)}</dd>
           <dt>Asal</dt><dd>${escapeHtml(ORDER_SOURCE[order.source] ?? order.source)}</dd>

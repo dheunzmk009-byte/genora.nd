@@ -46,6 +46,7 @@ Buka **Supabase Dashboard → SQL Editor** dan jalankan **berurutan**:
 10. `supabase/migrations/010_commercial_domain.sql` — **domain komersial**: klien otomatis, invoice otomatis saat pesanan selesai, pencatatan pembayaran, Revenue Dashboard
 11. `supabase/migrations/011_realtime.sql` — **Realtime**: data hidup tanpa refresh (badge, toast, halaman auto-refresh)
 12. `supabase/migrations/012_gemini_model_update.sql` — **pembaruan model AI**: pindahkan seluruh konfigurasi dari `gemini-2.5-flash` (ditutup Google untuk pengguna baru) ke `gemini-3.5-flash-lite`
+13. `supabase/migrations/013_switch_openai_to_gemini.sql` — **seragamkan ke Gemini**: alihkan sisa karyawan AI ber-OpenAI (AI006, AI008, AI015) ke `gemini-3.5-flash-lite` supaya operasi tidak bergantung pada kredit OpenAI
 
 Verifikasi akhir seed: query verifikasi di bagian bawah 003 harus menampilkan
 `Departments 7 · Positions 5 · AI Employees 15 · AI Instructions 15 · App Settings 7`.
@@ -248,6 +249,40 @@ Keamanan tetap terjaga: Realtime menghormati RLS — setiap pengguna hanya
 menerima baris yang berhak ia lihat. Bila migrasi 011 belum dijalankan,
 aplikasi tetap normal dengan polling lama (indikator LIVE tidak menyala).
 
+## Situs Publik — Orang Luar Bisa Memesan (migrasi 014)
+
+Sprint 1 pengembangan "bisa public dan orang bisa order sampai selesai":
+
+1. **Jalankan `014_public_ordering.sql`** di SQL Editor (idempoten).
+2. **Deploy Edge Function `public-download`** — paste
+   `supabase/functions-standalone/public-download.ts` ke Dashboard → Edge
+   Functions → buat fungsi baru bernama `public-download` → Save & Deploy.
+   Fungsi ini memberi pelanggan tautan unduh file serah terima (berlaku 7 hari)
+   HANYA dengan pasangan nomor pesanan + email yang cocok.
+3. **Bagikan halaman publik** — buka `publik.html` di hosting Anda, mis.
+   `https://ndgenora-dmk.github.io/genora.digital/publik.html`. Halaman ini
+   membaca kredensial anon yang sama dengan aplikasi (localStorage browser
+   pemilik ATAU `js/config.user.js` — untuk pengunjung publik pastikan
+   `js/config.user.js` sudah diisi dan ter-deploy, karena localStorage tidak
+   ada di browser mereka).
+4. **Alur yang terjadi**:
+   - Pengunjung memilih layanan (katalog & harga di `js/publik.js` → konstanta
+     `KATALOG` — silakan sesuaikan daftar/harga), mengisi form, mengirim;
+   - Pesanan langsung menjadi `sales_orders` (asal *Website*), klien terdaftar
+     otomatis, 9 tahap pipeline dibuat, Anda menerima notifikasi **Pesanan
+     Website Baru Masuk**;
+   - Pengunjung menyimpan nomor pesanan `ORD-YYMMDD-XXXXXX`, lalu memantau
+     timeline di **Lacak Pesanan**;
+   - Saat pesanan **Selesai**, tombol **Unduh File** muncul di halaman lacak —
+     pelanggan mengambil hasilnya sendiri.
+5. **Di dashboard**: halaman Order & Production Pipeline kini punya tombol
+   **Situs Publik** (buka publik.html) dan detail pesanan menampilkan nomor
+   WhatsApp pelanggan.
+
+Proteksi otomatis yang menyertai: maksimal **3 pesanan per email per 24 jam**,
+validasi input ketat di server, dan publik **tidak** punya akses langsung ke
+tabel pesanan (hanya dua RPC pintu depan).
+
 ## Pemecahan Masalah Cepat
 
 | Gejala | Penyebab & Solusi |
@@ -267,6 +302,10 @@ aplikasi tetap normal dengan polling lama (indikator LIVE tidak menyala).
 | Indikator LIVE tidak menyala / tetap OFFLINE | Jalankan `011_realtime.sql`; cek koneksi internet; Realtime perlu tabel terdaftar di publication `supabase_realtime` (dilakukan migrasi 011) |
 | Toast/perubahan tidak muncul real-time walau LIVE menyala | Tabel belum ditambahkan ke publication — jalankan ulang `011_realtime.sql` lalu refresh halaman |
 | Task gagal "OpenAI: You have no credits remaining" | Kredit akun OpenAI habis — isi kredit di platform.openai.com → Billing, **atau** alihkan karyawan AI ke Gemini (AI Employee Management → edit → Provider Gemini, model `gemini-3.5-flash-lite`), **atau** paste ulang Edge Function `autopilot` terbaru (fallback otomatis OpenAI → Gemini); akhiri dengan tombol **Coba Lagi** di task |
+| Form publik menolak: "Anda telah membuat 3 pesanan dalam 24 jam terakhir" | Ini anti-spam yang bekerja normal — tunggu 24 jam atau pakai email lain; naikkan batas di `rpc_public_order_create` bila perlu |
+| Lacak Pesanan "tidak ditemukan" padahal sudah memesan | Nomor & email harus PASANGAN yang dipakai saat memesan (email tidak peka huruf besar-kecil); jalankan `014_public_ordering.sql` bila belum |
+| Tombol Unduh di halaman lacak gagal | Edge Function `public-download` belum dideploy — paste `functions-standalone/public-download.ts`; pastikan pesanan sudah Selesai dan paket serah terima siap |
+| Halaman publik tampil "Layanan sedang dalam perawatan" | Kredensial anon belum terbaca di browser pengunjung — isi `js/config.user.js` lalu deploy ulang (localStorage pemilik tidak ikut ke browser orang lain) |
 
 ## Berikutnya
 

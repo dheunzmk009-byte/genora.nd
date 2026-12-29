@@ -21,6 +21,7 @@
 | AI Instruction Management | Pustaka instruksi standar per AI (versi, prioritas, aktif/nonaktif) |
 | AI Task Management | Delegasi, filter, pencarian, detail lengkap: hasil, timeline log, token, biaya, rating |
 | Order & Production Pipeline | **Pipeline bisnis end-to-end**: pemesanan → riset → blueprint → produksi → desain → QA → persetujuan CEO → publikasi → pemasaran → serah terima — dijalankan otomatis tim AI |
+| **Situs Publik (publik.html)** | **Halaman pemesanan untuk umum** (tanpa akun): katalog layanan + harga, form pesanan langsung masuk pipeline, **Lacak Pesanan** (timeline 9 tahap) + unduh file serah terima via tautan aman 7 hari |
 | Client Management | Database klien — **terdaftar otomatis** dari setiap pesanan (cocok email/nama), riwayat pesanan & invoice per klien |
 | Invoice Management | **Tagihan otomatis saat pesanan selesai** (INV-, jatuh tempo +14 hari) + pencatatan pembayaran transfer/QRIS/e-wallet/tunai |
 | Revenue Dashboard | Pendapatan nyata: total & bulan ini, piutang, invoice jatuh tempo, tren 12 bulan, distribusi per tipe produk, top klien |
@@ -37,6 +38,7 @@
 - **RBAC** 5 role (Owner/CEO, Administrator, Operations Manager, Department Manager, Viewer) — di-tegakkan 3 lapis: UI (nav), **RLS PostgreSQL**, dan **verifikasi JWT di Edge Functions**.
 - **Task queue + retry** dengan exponential backoff; **Company Autopilot** menjalankan seluruh siklus otomatis (rutinitas pegawai AI, eksekusi, eskalasi, briefing) + **Business Pipeline** pesanan → produksi → persetujuan → publikasi → pemasaran + **serah terima file via Storage** + **finance otomatis** (klien, invoice, jatuh tempo) — lihat [docs/AUTOMATION.md](docs/AUTOMATION.md).
 - **Realtime**: perubahan data (notifikasi, approval, pipeline, invoice, pembayaran) masuk via WebSocket tanpa refresh — indikator **LIVE** di topbar, halaman menyegarkan dirinya, RLS tetap tegak.
+- **Pesanan publik aman**: pengunjung tanpa akun hanya bisa memesan & melacak lewat **dua RPC** (`rpc_public_order_create` + `rpc_track_order`, dibatasi 3 pesanan/email/24 jam) — akses langsung ke tabel pesanan dicabut dari publik.
 - **Audit trigger** mencatat setiap perubahan tabel sensitif ke `activity_logs`.
 - Rate limiting per pengguna di backend + validasi input server-side.
 
@@ -47,6 +49,7 @@
 ```
 genora-digital/
 ├── index.html                  # Shell SPA (auth, sidebar, topbar, router)
+├── publik.html                 # HALAMAN PUBLIK: katalog + form pesanan + lacak pesanan
 ├── css/
 │   ├── tokens.css              # Design tokens (Navy, Electric Blue, Orange, White)
 │   ├── base.css                # Reset, tipografi, animasi
@@ -55,6 +58,7 @@ genora-digital/
 ├── js/
 │   ├── config.js               # Kredensial frontend (anon key saja) + override localStorage
 │   ├── config.user.js          # Kredensial opsional pengguna (window.GENORA_CONFIG)
+│   ├── publik.js               # Skrip halaman publik (klasik, di luar bundle)
 │   ├── genora-bundle.js        # BUILD OTOMATIS: seluruh app 1 file (kompatibel file://)
 │   ├── app.js                  # Bootstrap: auth, shell, wiring, form setup
 │   ├── lib/                    # utils, icons SVG, ui-kit, charts, markdown
@@ -74,7 +78,9 @@ genora-digital/
 │   │   ├── 009_delivery_storage.sql  # Serah terima file produk via bucket Storage privat
 │   │   ├── 010_commercial_domain.sql # Klien + invoice otomatis + pembayaran + Revenue Dashboard
 │   │   ├── 011_realtime.sql          # Realtime: 10 tabel ke publication supabase_realtime
-│   │   └── 012_gemini_model_update.sql # Migrasi model Gemini lama -> gemini-3.5-flash-lite
+│   │   ├── 012_gemini_model_update.sql # Migrasi model Gemini lama -> gemini-3.5-flash-lite
+│   │   ├── 013_switch_openai_to_gemini.sql # Alihkan sisa karyawan OpenAI (AI006/AI008/AI015) ke Gemini
+│   │   └── 014_public_ordering.sql   # Situs publik: RPC pesan + lacak (anon), anti-spam, klien otomatis
 │   ├── functions/              # versi multi-file (untuk Supabase CLI)
 │   │   ├── _shared/            # cors, supabase (auth+rate limit), providers, ai-core, collab
 │   │   ├── ai-orchestrator/    # Perintah CEO -> routing -> task
@@ -101,7 +107,7 @@ genora-digital/
 
 ## Mulai Cepat
 
-1. **Buat proyek Supabase** → jalankan 7 migration pada `supabase/migrations/` via SQL Editor (urut 001→007; 001 hanya untuk instalasi baru).
+1. **Buat proyek Supabase** → jalankan migration pada `supabase/migrations/` via SQL Editor (urut 001→014; 001 hanya untuk instalasi baru).
 2. **Masukkan kredensial** — cara termudah: buka aplikasi → isi **form di layar "Selesaikan Konfigurasi"** (tersimpan di browser, tanpa edit file). Alternatif: isi `js/config.user.js`.
 3. **Set secrets AI** → `supabase secrets set GEMINI_API_KEY=... OPENAI_API_KEY=...` (atau set di Supabase Dashboard → Edge Functions → Secrets).
 4. **Deploy Edge Functions**:
@@ -113,13 +119,17 @@ genora-digital/
    - Tanpa instalasi apa pun: **klik dua kali `index.html`** (semua JS sudah di-bundle ke `js/genora-bundle.js` — kompatibel `file://`).
    - Atau via server/hosting: `python3 -m http.server 8080` atau deploy ke Vercel.
    - Perubahan kode di `js/` → jalankan ulang `python3 scripts/build_bundle.py`
-     (bundler juga memperbarui `?v=` pada tag script di index.html secara
+     (bundler juga memperbarui `?v=` pada tag script di index.html dan publik.html secara
      otomatis — anti-cache untuk browser & CDN).
 6. **(Disarankan) Aktifkan cron server-side 24/7** — jalankan 3 langkah di
    [docs/AUTOMATION.md bagian 5 Opsi A](docs/AUTOMATION.md): isi `autopilot_function_url`,
    simpan service key via `fn_setup_autopilot_secret()`, verifikasi
    `fn_server_cron_status()`. Tanpa ini, autopilot tetap berjalan selama aplikasi terbuka.
-7. Delegasikan pekerjaan pertama lewat **AI Workspace**:
+7. **(Disarankan) Buka situs publik** — bagikan `publik.html` (mis.
+   `https://<domain-Anda>/publik.html`): pengunjung bisa memesan & melacak
+   tanpa akun. Deploy juga Edge Function `public-download` agar pelanggan
+   bisa mengunduh file serah terima dari halaman lacak.
+8. Delegasikan pekerjaan pertama lewat **AI Workspace**:
    > *"AI Market Researcher, lakukan riset produk digital yang potensial untuk pasar Indonesia."*
 
 Panduan lengkap per langkah ada di [docs/INSTALLATION.md](docs/INSTALLATION.md).
@@ -170,6 +180,8 @@ Kegagalan provider → retry otomatis dengan backoff (1 → 2 → 4 menit), maks
 - [x] Invoice terbit otomatis saat pesanan selesai + pencatatan pembayaran
 - [x] Revenue Dashboard dari pembayaran nyata (piutang, tren 12 bulan, top klien)
 - [x] Realtime: notifikasi, badge, dan halaman hidup tanpa refresh (migrasi 011)
+- [x] Situs publik: orang luar bisa memesan tanpa akun & melacak 9 tahap produksi (migrasi 014)
+- [x] Pelanggan mengunduh file serah terima sendiri via tautan aman 7 hari (public-download)
 - [x] Aplikasi responsif (desktop, tablet, smartphone)
 - [x] Siap deploy ke Vercel (vercel.json + panduan)
 

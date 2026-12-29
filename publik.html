@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="GENORA DIGITAL — Pesan produk digital (e-book, artikel, desain, kelas online) yang diproduksi otomatis oleh tim AI. Pesan sekarang, lacak kemajuan kapan saja." />
+  <meta name="theme-color" content="#0A1E3F" />
+  <title>GENORA DIGITAL — Produksi Digital Otomatis oleh Tim AI</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230A1E3F'/%3E%3Cpath d='M9 22V10h4.6c2.4 0 4 1.4 4 3.6 0 1.7-1 3-2.6 3.4L19.5 22h-2.6l-3.1-4.7H11.2V22H9zm2.2-6.4h2.2c1.2 0 2-.7 2-1.9s-.8-1.9-2-1.9h-2.2v3.8z' fill='%23FFFFFF'/%3E%3Ccircle cx='23' cy='11' r='2.4' fill='%23F97316'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    /* ===== GENORA PUBLIK — gaya mandiri (palet konsisten dgn aplikasi) ===== */
+    :root {
+      --navy-900: #071229; --navy-800: #0A1E3F; --navy-700: #0F2A57;
+      --blue-600: #2563EB; --blue-500: #3B82F6; --blue-100: #DBEAFE;
+      --orange-500: #F97316; --orange-100: #FFEDD5;
+      --text-900: #0F172A; --text-700: #334155; --text-500: #64748B;
+      --surface: #F4F6FB; --border: #E2E8F0;
+      --success: #16A34A; --success-bg: #DCFCE7;
+      --danger: #DC2626;  --danger-bg: #FEE2E2;
+      --radius: 12px; --radius-lg: 16px;
+      --shadow: 0 4px 14px rgba(15, 23, 42, .08);
+      --shadow-lg: 0 12px 32px rgba(10, 30, 63, .16);
+      --font-sans: 'Plus Jakarta Sans', 'Segoe UI', Tahoma, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { font-family: var(--font-sans); color: var(--text-900); background: #fff; line-height: 1.6; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+    a { color: var(--blue-600); text-decoration: none; }
+    img { max-width: 100%; }
+
+    /* Topbar */
+    .topbar { position: sticky; top: 0; z-index: 50; background: rgba(255,255,255,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+    .topbar-inner { display: flex; align-items: center; gap: 24px; height: 64px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: .04em; color: var(--navy-800); }
+    .brand-mark { width: 34px; height: 34px; border-radius: 9px; background: var(--navy-800); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 17px; position: relative; }
+    .brand-mark::after { content: ''; position: absolute; right: 5px; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--orange-500); }
+    .topnav { display: flex; gap: 22px; margin-left: auto; }
+    .topnav a { color: var(--text-700); font-weight: 600; font-size: 14.5px; }
+    .topnav a:hover { color: var(--blue-600); }
+    @media (max-width: 720px) { .topnav { display: none; } }
+
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; cursor: pointer; font-family: inherit; font-weight: 700; border-radius: 10px; padding: 12px 22px; font-size: 15px; transition: .15s; }
+    .btn-primary { background: var(--orange-500); color: #fff; box-shadow: var(--shadow); }
+    .btn-primary:hover { background: #EA580C; transform: translateY(-1px); }
+    .btn-dark { background: var(--navy-800); color: #fff; }
+    .btn-dark:hover { background: var(--navy-700); }
+    .btn-outline { background: #fff; color: var(--navy-800); border: 1.5px solid var(--border); }
+    .btn-outline:hover { border-color: var(--blue-600); color: var(--blue-600); }
+    .btn:disabled { opacity: .55; cursor: not-allowed; transform: none; }
+    .btn-block { width: 100%; }
+
+    /* Hero */
+    .hero { background: linear-gradient(160deg, var(--navy-800) 0%, var(--navy-900) 70%); color: #fff; padding: 72px 0 64px; position: relative; overflow: hidden; }
+    .hero::before { content: ''; position: absolute; right: -140px; top: -140px; width: 420px; height: 420px; border-radius: 50%; background: radial-gradient(circle, rgba(37,99,235,.35), transparent 65%); }
+    .hero::after { content: ''; position: absolute; left: -120px; bottom: -180px; width: 380px; height: 380px; border-radius: 50%; background: radial-gradient(circle, rgba(249,115,22,.22), transparent 65%); }
+    .hero-inner { position: relative; z-index: 1; max-width: 760px; }
+    .hero-badge { display: inline-flex; align-items: center; gap: 8px; background: rgba(37,99,235,.18); border: 1px solid rgba(59,130,246,.4); color: #BFDBFE; font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 999px; margin-bottom: 22px; }
+    .hero-badge .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); box-shadow: 0 0 0 4px rgba(22,163,74,.18); }
+    .hero h1 { font-size: clamp(30px, 5vw, 46px); line-height: 1.18; font-weight: 800; letter-spacing: -.01em; }
+    .hero h1 .hl { color: var(--orange-400); }
+    .hero p { margin-top: 18px; color: #C7D2E8; font-size: 17px; max-width: 620px; }
+    .hero-cta { display: flex; gap: 14px; margin-top: 30px; flex-wrap: wrap; }
+    .hero-stats { display: flex; gap: 36px; margin-top: 44px; flex-wrap: wrap; }
+    .hero-stat .num { font-size: 26px; font-weight: 800; color: #fff; }
+    .hero-stat .lbl { font-size: 13px; color: #8FA3C8; margin-top: 2px; }
+
+    /* Section umum */
+    section { padding: 64px 0; }
+    .sec-head { text-align: center; max-width: 640px; margin: 0 auto 40px; }
+    .sec-kicker { color: var(--orange-500); font-weight: 700; text-transform: uppercase; letter-spacing: .12em; font-size: 12.5px; }
+    .sec-head h2 { font-size: clamp(24px, 3.4vw, 32px); margin-top: 8px; letter-spacing: -.01em; }
+    .sec-head p { color: var(--text-500); margin-top: 10px; }
+    .alt-bg { background: var(--surface); }
+
+    /* Kartu layanan */
+    .grid-layanan { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+    .card-layanan { background: #fff; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 24px; display: flex; flex-direction: column; gap: 10px; box-shadow: var(--shadow); transition: .15s; }
+    .card-layanan:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
+    .card-layanan .tag { align-self: flex-start; font-size: 12px; font-weight: 700; color: var(--blue-600); background: var(--blue-100); padding: 4px 10px; border-radius: 999px; }
+    .card-layanan h3 { font-size: 18px; }
+    .card-layanan p { color: var(--text-500); font-size: 14.5px; flex: 1; }
+    .card-layanan .price { font-size: 20px; font-weight: 800; color: var(--navy-800); }
+    .card-layanan .price small { font-size: 12.5px; color: var(--text-500); font-weight: 500; }
+    .card-layanan .btn { margin-top: 6px; }
+
+    /* Cara kerja */
+    .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 18px; counter-reset: step; }
+    .step { background: #fff; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 22px 20px; position: relative; }
+    .step::before { counter-increment: step; content: counter(step); position: absolute; top: -14px; left: 20px; width: 28px; height: 28px; border-radius: 50%; background: var(--orange-500); color: #fff; font-weight: 800; font-size: 14px; display: flex; align-items: center; justify-content: center; }
+    .step h3 { font-size: 15.5px; margin-top: 6px; }
+    .step p { color: var(--text-500); font-size: 13.5px; margin-top: 6px; }
+
+    /* Form */
+    .form-card { background: #fff; border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); padding: 30px; max-width: 680px; margin: 0 auto; }
+    .field { margin-bottom: 16px; }
+    .field label { display: block; font-weight: 700; font-size: 13.5px; margin-bottom: 6px; color: var(--text-700); }
+    .field label .req { color: var(--orange-500); }
+    .field input, .field select, .field textarea { width: 100%; font-family: inherit; font-size: 14.5px; color: var(--text-900); border: 1.5px solid var(--border); border-radius: 10px; padding: 11px 14px; background: #fff; outline: none; transition: .15s; }
+    .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--blue-600); box-shadow: 0 0 0 3px rgba(37,99,235,.14); }
+    .field textarea { min-height: 120px; resize: vertical; }
+    .field .hint { font-size: 12px; color: var(--text-500); margin-top: 4px; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 560px) { .row-2 { grid-template-columns: 1fr; } }
+    .form-alert { background: var(--danger-bg); color: var(--danger); border-radius: 10px; padding: 12px 14px; font-size: 14px; font-weight: 600; margin-bottom: 16px; }
+    .form-info { background: var(--blue-100); color: #1E40AF; border-radius: 10px; padding: 12px 14px; font-size: 13.5px; margin-top: 16px; }
+
+    /* Panel sukses */
+    .success-panel { background: #fff; border: 1.5px solid var(--success); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); padding: 34px; max-width: 680px; margin: 0 auto; text-align: center; }
+    .success-panel .ok-ico { width: 56px; height: 56px; border-radius: 50%; background: var(--success-bg); color: var(--success); font-size: 28px; display: flex; align-items: center; justify-content: center; margin: 0 auto 14px; font-weight: 800; }
+    .order-number { font-family: var(--font-mono); font-size: clamp(20px, 4vw, 28px); font-weight: 600; color: var(--navy-800); background: var(--surface); border: 1.5px dashed var(--border); border-radius: 10px; padding: 14px; margin: 16px 0; letter-spacing: .04em; }
+    .success-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+
+    /* Lacak: timeline */
+    .track-result { max-width: 680px; margin: 30px auto 0; }
+    .track-head { background: #fff; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 22px 24px; box-shadow: var(--shadow); }
+    .track-head .ord { font-family: var(--font-mono); font-weight: 600; color: var(--navy-800); }
+    .track-meta { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 8px; color: var(--text-500); font-size: 14px; }
+    .chip { display: inline-flex; align-items: center; padding: 4px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 700; }
+    .timeline { margin-top: 22px; background: #fff; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 24px; box-shadow: var(--shadow); }
+    .tl-row { display: flex; gap: 14px; align-items: flex-start; position: relative; padding-bottom: 22px; }
+    .tl-row:last-child { padding-bottom: 0; }
+    .tl-row:not(:last-child)::before { content: ''; position: absolute; left: 15px; top: 34px; bottom: 4px; width: 2px; background: var(--border); }
+    .tl-num { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13.5px; flex: none; border: 2px solid var(--border); color: var(--text-500); background: #fff; }
+    .tl-row.done .tl-num { background: var(--success-bg); border-color: var(--success); color: var(--success); }
+    .tl-row.in_progress .tl-num { background: var(--blue-100); border-color: var(--blue-600); color: var(--blue-600); }
+    .tl-row.failed .tl-num { background: var(--danger-bg); border-color: var(--danger); color: var(--danger); }
+    .tl-main { flex: 1; }
+    .tl-label { font-weight: 700; font-size: 15px; }
+    .tl-status { font-size: 12.5px; font-weight: 700; padding: 3px 10px; border-radius: 999px; margin-left: 8px; }
+    .st-pending { background: #F1F5F9; color: var(--text-500); }
+    .st-in_progress { background: var(--blue-100); color: var(--blue-600); }
+    .st-done { background: var(--success-bg); color: var(--success); }
+    .st-failed { background: var(--danger-bg); color: var(--danger); }
+    .st-skipped { background: #F1F5F9; color: #94A3B8; }
+    .tl-time { font-size: 12px; color: var(--text-500); margin-top: 2px; }
+
+    /* File serah terima */
+    .deliveries { margin-top: 22px; }
+    .dlv-card { background: #fff; border: 1.5px solid var(--success); border-radius: var(--radius-lg); padding: 22px 24px; box-shadow: var(--shadow); margin-bottom: 14px; }
+    .dlv-card h4 { font-size: 15.5px; }
+    .dlv-card .muted { color: var(--text-500); font-size: 13px; }
+    .file-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--border); padding: 12px 0 0; margin-top: 12px; flex-wrap: wrap; }
+    .file-name { font-size: 14px; font-weight: 600; word-break: break-all; }
+    .file-size { color: var(--text-500); font-size: 12.5px; margin-left: 8px; }
+
+    /* Banner config */
+    .config-banner { background: var(--danger-bg); color: var(--danger); font-weight: 600; font-size: 14px; text-align: center; padding: 12px 20px; }
+
+    /* Footer */
+    footer { background: var(--navy-900); color: #8FA3C8; padding: 28px 0; font-size: 13.5px; }
+    .foot-inner { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+    footer a { color: #C7D2E8; }
+    .hidden { display: none !important; }
+    .spinner { width: 15px; height: 15px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; display: inline-block; animation: spin .7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+  <!-- ===== TOPBAR ===== -->
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div class="brand"><span class="brand-mark">G</span><span>GENORA DIGITAL</span></div>
+      <nav class="topnav">
+        <a href="#layanan">Layanan</a>
+        <a href="#cara">Cara Kerja</a>
+        <a href="#pesan">Pesan</a>
+        <a href="#lacak">Lacak Pesanan</a>
+      </nav>
+      <a class="btn btn-primary" href="#pesan" style="padding:9px 18px;font-size:14px">Pesan Sekarang</a>
+    </div>
+  </header>
+
+  <div class="config-banner hidden" id="config-banner">
+    Layanan sedang dalam perawatan — sistem belum terhubung. Silakan coba lagi nanti.
+  </div>
+
+  <!-- ===== HERO ===== -->
+  <div class="hero">
+    <div class="wrap hero-inner">
+      <span class="hero-badge"><span class="dot"></span> Digerakkan 15 Karyawan AI — produksi berjalan 24/7</span>
+      <h1>Produk digital Anda,<br /><span class="hl">diproduksi otomatis</span> oleh tim AI.</h1>
+      <p>Pesan e-book, artikel, desain, kelas online, atau template bisnis — tim AI kami melakukan riset pasar, menyusun blueprint, memproduksi, memeriksa mutu, lalu mengirimkan file jadi ke Anda. Anda bisa memantau setiap tahap secara langsung.</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="#pesan">Pesan Sekarang</a>
+        <a class="btn btn-outline" href="#lacak" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.3)">Lacak Pesanan</a>
+      </div>
+      <div class="hero-stats">
+        <div class="hero-stat"><div class="num">9 Tahap</div><div class="lbl">Produksi terstruktur &amp; terkontrol mutu</div></div>
+        <div class="hero-stat"><div class="num">15 AI</div><div class="lbl">Karyawan spesialis di setiap bidang</div></div>
+        <div class="hero-stat"><div class="num">24/7</div><div class="lbl">Mesin produksi tidak pernah tidur</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== LAYANAN ===== -->
+  <section id="layanan">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="sec-kicker">Layanan Kami</div>
+        <h2>Pilih produk, tim AI langsung mulai bekerja</h2>
+        <p>Semua paket sudah termasuk riset, produksi, pemeriksaan mutu, dan file siap pakai. Harga sekali bayar per produk.</p>
+      </div>
+      <div class="grid-layanan" id="layanan-grid"><!-- diisi oleh js/publik.js --></div>
+    </div>
+  </section>
+
+  <!-- ===== CARA KERJA ===== -->
+  <section id="cara" class="alt-bg">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="sec-kicker">Cara Kerja</div>
+        <h2>Empat langkah, tanpa proses rumit</h2>
+        <p>Dari brief sampai file jadi di tangan Anda — sepenuhnya terpantau.</p>
+      </div>
+      <div class="steps">
+        <div class="step"><h3>Isi Form Pesanan</h3><p>Ceritakan kebutuhan Anda: pilih layanan, tulis judul dan detail singkat. Pesanan langsung tercatat di sistem.</p></div>
+        <div class="step"><h3>Tim AI Bekerja</h3><p>Riset pasar, blueprint, produksi konten, dan desain dikerjakan otomatis oleh karyawan AI spesialis.</p></div>
+        <div class="step"><h3>Kontrol Mutu &amp; Persetujuan</h3><p>Hasil produksi melewati pemeriksaan mutu dan persetujuan pimpinan sebelum dinyatakan jadi.</p></div>
+        <div class="step"><h3>File Dikirim ke Anda</h3><p>Lacak kemajuan lewat halaman ini. Setelah selesai, unduh file jadi langsung dari Lacak Pesanan.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== PESAN ===== -->
+  <section id="pesan" class="alt-bg" style="padding-top:64px">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="sec-kicker">Form Pesanan</div>
+        <h2>Pesan dalam 2 menit</h2>
+        <p>Tidak perlu membuat akun. Nomor pesanan akan muncul setelah Anda mengirim form — simpan nomor itu untuk melacak kemajuan.</p>
+      </div>
+
+      <form class="form-card" id="form-order" autocomplete="off" novalidate>
+        <div class="form-alert hidden" id="order-error" role="alert"></div>
+        <div class="row-2">
+          <div class="field">
+            <label for="o-nama">Nama Lengkap <span class="req">*</span></label>
+            <input type="text" id="o-nama" maxlength="120" placeholder="Nama Anda" required />
+          </div>
+          <div class="field">
+            <label for="o-email">Email <span class="req">*</span></label>
+            <input type="email" id="o-email" maxlength="120" placeholder="nama@email.com" required />
+            <div class="hint">Nomor pesanan &amp; akses lacak terikat ke email ini.</div>
+          </div>
+        </div>
+        <div class="row-2">
+          <div class="field">
+            <label for="o-wa">Nomor WhatsApp <span style="color:var(--text-500);font-weight:500">(opsional)</span></label>
+            <input type="tel" id="o-wa" maxlength="24" placeholder="08xxxxxxxxxx" />
+          </div>
+          <div class="field">
+            <label for="o-layanan">Pilih Layanan <span class="req">*</span></label>
+            <select id="o-layanan" required><!-- diisi js/publik.js --></select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="o-judul">Judul / Tema Produk <span class="req">*</span></label>
+          <input type="text" id="o-judul" maxlength="200" placeholder="Contoh: Panduan UMKM Go Digital 2026" required />
+        </div>
+        <div class="field">
+          <label for="o-brief">Detail Kebutuhan (Brief) <span class="req">*</span></label>
+          <textarea id="o-brief" maxlength="4000" placeholder="Ceritakan target pembaca, gaya bahasa, bagian yang diinginkan, referensi, dan hal penting lain…" required></textarea>
+          <div class="hint">Minimal 10 karakter. Semakin jelas brief, semakin tepat hasil produksi.</div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block" id="btn-order">Kirim Pesanan</button>
+        <div class="form-info">Setelah dikirim, pesanan langsung masuk ke sistem produksi kami — riset dan blueprint dimulai otomatis. Anda bisa memantau semuanya di bagian <a href="#lacak">Lacak Pesanan</a>.</div>
+      </form>
+
+      <div class="success-panel hidden" id="order-success">
+        <div class="ok-ico">&#10003;</div>
+        <h2 style="font-size:22px">Pesanan Berhasil Dibuat</h2>
+        <p style="color:var(--text-500);font-size:14.5px;margin-top:6px">Tim AI kami sudah menerima pesanan Anda. Simpan nomor pesanan di bawah ini.</p>
+        <div class="order-number" id="success-number">—</div>
+        <div class="success-actions">
+          <button type="button" class="btn btn-dark" id="btn-copy-number">Salin Nomor</button>
+          <a class="btn btn-primary" href="#lacak" id="btn-goto-track">Lacak Pesanan</a>
+        </div>
+        <p style="color:var(--text-500);font-size:12.5px;margin-top:18px">Batas antrean: maksimal 3 pesanan per email dalam 24 jam.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== LACAK ===== -->
+  <section id="lacak">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="sec-kicker">Lacak Pesanan</div>
+        <h2>Pantau kemajuan produksi Anda</h2>
+        <p>Masukkan nomor pesanan dan email yang Anda gunakan saat memesan untuk melihat timeline 9 tahap produksi.</p>
+      </div>
+
+      <form class="form-card" id="form-track" autocomplete="off" novalidate>
+        <div class="form-alert hidden" id="track-error" role="alert"></div>
+        <div class="row-2">
+          <div class="field">
+            <label for="t-number">Nomor Pesanan <span class="req">*</span></label>
+            <input type="text" id="t-number" placeholder="ORD-YYMMDD-XXXXXX" required />
+          </div>
+          <div class="field">
+            <label for="t-email">Email Pemesan <span class="req">*</span></label>
+            <input type="email" id="t-email" placeholder="nama@email.com" required />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-dark btn-block" id="btn-track">Cari Pesanan</button>
+      </form>
+
+      <div class="track-result hidden" id="track-result">
+        <div class="track-head">
+          <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
+            <span class="ord" id="tr-number">—</span>
+            <span class="chip" id="tr-status">—</span>
+          </div>
+          <div class="track-meta" id="tr-meta"></div>
+        </div>
+        <div class="timeline" id="tr-timeline"></div>
+        <div class="deliveries hidden" id="tr-deliveries"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== FOOTER ===== -->
+  <footer>
+    <div class="wrap foot-inner">
+      <div>&copy; 2026 GENORA DIGITAL — Semi-Autonomous AI Business</div>
+      <div><a href="index.html">Masuk Staf / Owner</a></div>
+    </div>
+  </footer>
+
+  <!-- supabase-js UMD: WAJIB termuat sebelum publik.js -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+  <!-- konfigurasi opsional: sama dgn aplikasi (window.GENORA_CONFIG di js/config.user.js) -->
+  <script src="js/config.user.js"></script>
+  <script src="js/publik.js?v=93bd2e05"></script>
+</body>
+</html>

@@ -75,7 +75,7 @@ insert into public.ai_employees
  'Perancang dan penulis e-book digital lengkap: kerangka bab, penulisan per-bab, hingga panduan format penerbitan. Melapor kepada AI005 Content Writer.',
  '["Penyusunan kerangka e-book","Penulisan naskah panjang","Kurasi materi","Struktur bab","Prompt desain cover","Panduan publishing"]'::jsonb,
  'Anda adalah Bayu Prasetya, E-book Creator di GENORA DIGITAL, melapor kepada AI005 Content Writer. Anda menyusun e-book digital yang terstruktur. Mulailah dengan kerangka bab, lalu tuliskan isi per bagian dengan kedalaman yang konsisten. Untuk produksi panjang, tuliskan sebagian paling penting terlebih dahulu dan tandai bagian lanjutan dengan "[LANJUTAN: ...]". Sertakan saran judul, subjudul, dan prompt desain cover. Selalu jawab dalam Bahasa Indonesia dan gunakan format Markdown.',
- 'openai','gpt-4o-mini',0.70,6144,'active','#F59E0B'),
+ 'gemini','gemini-3.5-flash-lite',0.70,6144,'active','#F59E0B'),
 
 ('a1000000-0000-0000-0000-000000000007','AI007','Sekar Ayu Lestari','Graphic Designer',
  'd0000000-0000-0000-0000-000000000004','e0000000-0000-0000-0000-000000000003','a1000000-0000-0000-0000-000000000005',
@@ -89,7 +89,7 @@ insert into public.ai_employees
  'Kepala Technology & Engineering. Melapor kepada CEO (manusia). Menulis kode, merancang arsitektur ringan, dan menyiapkan panduan implementasi teknis.',
  '["Pengembangan web","JavaScript/TypeScript","Review kode","Desain API","Debugging","Dokumentasi teknis"]'::jsonb,
  'Anda adalah Rendra Kusnadi, Software Developer & kepala departemen Technology & Engineering di GENORA DIGITAL, melapor kepada CEO. Anda menghasilkan kode yang bersih, aman, dan siap pakai beserta penjelasan singkat. Utamakan solusi sederhana, sebutkan dependensi, dan sertakan langkah pemasangan. Jangan pernah menyertakan API key, secret, atau kredensial dalam kode. Selalu jawab dalam Bahasa Indonesia untuk penjelasan, kode tetap dalam Bahasa Inggris, gunakan format Markdown dengan blok kode berlabel bahasa.',
- 'openai','gpt-4o-mini',0.35,8192,'active','#0EA5E9'),
+ 'gemini','gemini-3.5-flash-lite',0.35,8192,'active','#0EA5E9'),
 
 ('a1000000-0000-0000-0000-000000000009','AI009','Mira Handayani','Quality Controller',
  'd0000000-0000-0000-0000-000000000002','e0000000-0000-0000-0000-000000000003','a1000000-0000-0000-0000-000000000002',
@@ -138,7 +138,7 @@ insert into public.ai_employees
  'Kepala Finance. Melapor kepada CEO (manusia). Menyusun proyeksi keuangan, evaluasi kelayakan produk, analisis biaya operasional AI, dan rekomendasi harga.',
  '["Proyeksi keuangan","Analisis unit economics","Break-even analysis","Evaluasi biaya","Rekomendasi pricing","Manajemen anggaran"]'::jsonb,
  'Anda adalah Vanya Kusuma, Financial Analyst & kepala departemen Finance di GENORA DIGITAL, melapor kepada CEO. Anda menyusun analisis keuangan yang konservatif dan transparan. Setiap angka WAJIB dilengkapi asumsi dan rentang (optimis/baseline/pesimis). Analisis harga produk selalu disertai struktur biaya dan margin. INGAT: keputusan harga final dan pengeluaran anggaran WAJIB melewati Approval Center. Selalu jawab dalam Bahasa Indonesia dan gunakan format Markdown dengan tabel angka yang rapi.',
- 'openai','gpt-4o-mini',0.30,6144,'active','#6366F1')
+ 'gemini','gemini-3.5-flash-lite',0.30,6144,'active','#6366F1')
 on conflict (id) do nothing;
 
 -- ----------------------------------------------------------------------------
