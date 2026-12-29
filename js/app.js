@@ -1,6 +1,6 @@
 // GENORA DIGITAL — Bootstrap aplikasi (auth screen <-> app shell)
 import { isConfigured, APP_VERSION, clearStoredConfig } from './config.js';
-import { initClient, getSb } from './core/api.js';
+import { initClient, getSb, waitForLibrary } from './core/api.js';
 import { store } from './core/store.js';
 import { getSession, signIn, signUp, sendReset, signOut, loadProfile, loadSettings, roleLabel } from './core/auth.js';
 import { buildNav, initRouter, renderRoute, refreshNavBadges, closeSidebarMobile } from './core/router.js';
@@ -18,6 +18,28 @@ function show(id) {
   ['setup-screen', 'auth-screen', 'app-shell'].forEach((s) => {
     document.getElementById(s)?.classList.toggle('hidden', s !== id);
   });
+}
+
+// ---------------------------------------------------------------------------
+// Panel error fatal — dipakai bila boot() gagal total (library/CDN mati, dsb).
+// Ditampilkan TERLIHAT di halaman, bukan hanya di console, supaya pengguna
+// tidak berhadapan dengan "halaman kosong tanpa keterangan".
+// ---------------------------------------------------------------------------
+function showFatal(err) {
+  console.error('GENORA boot gagal:', err);
+  if (document.getElementById('genora-boot-report')) return; // watchdog sudah tampil
+  const box = document.createElement('div');
+  box.id = 'genora-boot-report';
+  box.style.cssText = 'position:fixed;inset:0;overflow:auto;z-index:99999;background:#0A1E3F;font-family:system-ui,sans-serif;padding:28px 18px;';
+  box.innerHTML = `
+    <div style="max-width:640px;margin:40px auto;background:#fff;border-radius:16px;padding:28px 30px;box-shadow:0 24px 60px rgba(0,0,0,.45);">
+      <div style="font-size:34px;font-weight:800;letter-spacing:.05em;color:#0A1E3F;">G<span style="color:#F97316">·</span> GENORA DIGITAL</div>
+      <h2 style="font-size:21px;margin:14px 0 6px;color:#0F172A;">Aplikasi gagal dimulai</h2>
+      <p style="margin:0 0 12px;color:#334155;">Pesan error: <code style="font-family:monospace;font-size:12.5px;background:#F1F5F9;padding:4px 8px;border-radius:6px;">${String(err?.message ?? err).replace(/</g, '&lt;')}</code></p>
+      <p style="margin:0 0 16px;color:#334155;">Coba muat ulang halaman. Bila berlanjut, periksa folder <code>vendor/</code> di hosting Anda dan pastikan koneksi internet stabil.</p>
+      <button onclick="location.reload()" style="background:#F97316;color:#fff;border:0;border-radius:10px;padding:12px 22px;font-weight:700;font-size:15px;cursor:pointer;">Muat Ulang</button>
+    </div>`;
+  document.body.appendChild(box);
 }
 
 // ---------------------------------------------------------------------------
@@ -73,27 +95,34 @@ function wireSetupForm() {
 // Bootstrap
 // ---------------------------------------------------------------------------
 async function boot() {
-  if (!isConfigured()) {
-    wireSetupForm();
-    show('setup-screen');
-    return;
-  }
-  initClient();
-  wireAuthForm();
-  wireShell();
-  // PENTING: listener TIDAK boleh async-await enterApp. auth-js menjalankan
-  // subscriber di dalam Web Locks; await di sini akan mendeadlock query database
-  // yang juga membutuhkan session lock. Jalankan sebagai fire-and-forget.
-  getSb().auth.onAuthStateChange((event, session) => {
-    if (event === 'SIGNED_IN' && session?.user) {
-      enterApp(session.user);
-    } else if (event === 'SIGNED_OUT') {
-      leaveApp();
+  try {
+    if (!isConfigured()) {
+      wireSetupForm();
+      show('setup-screen');
+      return;
     }
-  });
-  const session = await getSession();
-  if (session?.user) await enterApp(session.user);
-  else show('auth-screen');
+    // Tunggu library supabase-js siap (lokal vendor/ instan; fallback CDN
+    // butuh beberapa detik) — mencegah kegagalan "belum termuat".
+    await waitForLibrary();
+    initClient();
+    wireAuthForm();
+    wireShell();
+    // PENTING: listener TIDAK boleh async-await enterApp. auth-js menjalankan
+    // subscriber di dalam Web Locks; await di sini akan mendeadlock query database
+    // yang juga membutuhkan session lock. Jalankan sebagai fire-and-forget.
+    getSb().auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_IN' && session?.user) {
+        enterApp(session.user);
+      } else if (event === 'SIGNED_OUT') {
+        leaveApp();
+      }
+    });
+    const session = await getSession();
+    if (session?.user) await enterApp(session.user);
+    else show('auth-screen');
+  } catch (err) {
+    showFatal(err);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -277,9 +306,13 @@ function wireShell() {
   });
 }
 
-// Error global -> toast
+// Error global -> toast / panel fatal (hanya bila belum ada layar yang tampil)
 window.addEventListener('unhandledrejection', (e) => {
   console.error('unhandled rejection', e.reason);
+  const anyVisible = ['setup-screen', 'auth-screen', 'app-shell'].some(
+    (id) => document.getElementById(id) && !document.getElementById(id).classList.contains('hidden')
+  );
+  if (!anyVisible && !document.getElementById('genora-boot-report')) showFatal(e.reason);
 });
 
 boot();

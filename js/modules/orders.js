@@ -7,7 +7,7 @@ import { dbList, dbInsert, dbUpdate, rpc, getSb } from '../core/api.js';
 import { store } from '../core/store.js';
 import { can } from '../core/rbac.js';
 import { pageHeader, modal, toast, stateBox, loadingBlock, dataTable } from '../lib/ui.js';
-import { escapeHtml, fmtDate, fmtDateTime, fmtNumber, truncate, badge } from '../lib/utils.js';
+import { escapeHtml, fmtDate, fmtDateTime, fmtNumber, truncate, badge, sanitizeSearch } from '../lib/utils.js';
 import { icon } from '../lib/icons.js';
 
 const ORDER_STATUS = {
@@ -164,7 +164,7 @@ async function loadOrdersTable(el) {
       if (filters.status) eq.status = filters.status;
       if (filters.type) eq.product_type = filters.type;
       if (Object.keys(eq).length) q.eq = eq;
-      if (search) q.or = [`order_number.ilike.%${search}%`, `product_title.ilike.%${search}%`, `customer_name.ilike.%${search}%`].join(',');
+      if (search) { const t = sanitizeSearch(search); if (t) q.or = [`order_number.ilike.%${t}%`, `product_title.ilike.%${t}%`, `customer_name.ilike.%${t}%`].join(','); }
       return dbList('sales_orders', q);
     },
   });

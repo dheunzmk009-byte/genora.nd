@@ -7,7 +7,7 @@ import { dbList, dbInsert, dbUpdate, rpc } from '../core/api.js';
 import { store } from '../core/store.js';
 import { can } from '../core/rbac.js';
 import { pageHeader, modal, toast, stateBox, loadingBlock, dataTable, confirmDialog } from '../lib/ui.js';
-import { escapeHtml, fmtDate, fmtDateTime, fmtNumber, fmtRupiah, truncate, badge, INVOICE_STATUS, PAYMENT_METHOD } from '../lib/utils.js';
+import { escapeHtml, fmtDate, fmtDateTime, fmtNumber, fmtRupiah, truncate, badge, INVOICE_STATUS, PAYMENT_METHOD, sanitizeSearch } from '../lib/utils.js';
 import { icon } from '../lib/icons.js';
 
 function canManage(role) { return can.financeManage(role); }
@@ -98,22 +98,28 @@ async function loadTable(el) {
     fetchData: async ({ page, pageSize, search, filters }) => {
       const q = { count: true, order: ['issued_at', false], limit: pageSize, offset: (page - 1) * pageSize };
       if (filters.status) q.eq = { status: filters.status };
-      if (search) q.or = [`invoice_number.ilike.%${search}%`, `client_name.ilike.%${search}%`, `description.ilike.%${search}%`].join(',');
+      if (search) { const t = sanitizeSearch(search); if (t) q.or = [`invoice_number.ilike.%${t}%`, `client_name.ilike.%${t}%`, `description.ilike.%${t}%`].join(','); }
       return dbList('invoices', q);
     },
   });
 
-  el.addEventListener('click', (e) => {
-    const btnPay = e.target.closest('[data-pay]');
-    if (btnPay) openPaymentModal({
-      id: btnPay.dataset.pay,
-      amount: Number(btnPay.dataset.amount || 0),
-      client_name: btnPay.dataset.client,
-    }, () => {
-      loadTable(document.getElementById('invoices-table'));
-      loadStats(document.getElementById('inv-stats'));
+  // Pasang listener KLIK SEKALI saja per elemen: loadTable() dipanggil ulang
+  // setelah catat pembayaran/backfill, dan listener ganda membuka N modal
+  // pembayaran bertumpuk untuk invoice yang sama (risiko pembayaran ganda).
+  if (el.dataset.wired !== '1') {
+    el.dataset.wired = '1';
+    el.addEventListener('click', (e) => {
+      const btnPay = e.target.closest('[data-pay]');
+      if (btnPay) openPaymentModal({
+        id: btnPay.dataset.pay,
+        amount: Number(btnPay.dataset.amount || 0),
+        client_name: btnPay.dataset.client,
+      }, () => {
+        loadTable(document.getElementById('invoices-table'));
+        loadStats(document.getElementById('inv-stats'));
+      });
     });
-  });
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -148,8 +154,11 @@ export async function renderInvoicePage(root, invoiceId) {
   const record = canRecord(role);
   const manage = canManage(role);
   const remaining = Math.max(0, Number(inv.amount ?? 0) - Number(inv.paid_total ?? 0));
-  const order = (inv.sales_orders ?? [])[0];
-  const client = (inv.clients ?? [])[0];
+  // Embed to-one (FK di sisi invoices) dikembalikan PostgREST sbg OBJEK,
+  // bukan array — dukung keduanya agar link pesanan/klien selalu tampil.
+  const first = (x) => (Array.isArray(x) ? x[0] : x) ?? null;
+  const order = first(inv.sales_orders);
+  const client = first(inv.clients);
   const paidPct = inv.amount > 0 ? Math.min(100, Math.round((inv.paid_total / inv.amount) * 100)) : 0;
 
   root.innerHTML = `

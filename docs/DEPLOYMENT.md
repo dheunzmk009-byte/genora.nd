@@ -72,6 +72,61 @@ git push -u origin main
 **Pastikan `js/config.js` berisi anon key — itu memang dirancang publik. Jangan pernah
 menaruh service_role key atau API key AI di file manapun dalam repo.**
 
+## 2b. Deploy ke GitHub Pages (alternatif — tanpa Vercel)
+
+Aplikasi ini 100% statis, jadi GitHub Pages cukup. Ada dua cara:
+
+### Cara A — GitHub Actions (disarankan; workflow sudah disertakan)
+
+1. Repo GitHub → **Settings → Pages** → *Build and deployment* →
+   **Source: `GitHub Actions`** (bukan *Deploy from a branch*).
+2. Push apa pun ke branch `main` → workflow `pages.yml` otomatis mem-publish
+   seluruh repo. Situs: `https://<username>.github.io/<nama-repo>/`.
+
+### Cara B — Deploy from a branch (klasik)
+
+1. Repo GitHub → **Settings → Pages** → Source: `Deploy from a branch` →
+   Branch: `main`, Folder: `/ (root)`.
+2. Selesai — file `.nojekyll` yang disertakan membuat GitHub mem-bypass
+   Jekyll sepenuhnya (Jekyll bisa mengabaikan file/folder tertentu dan
+   menghasilkan halaman kosong).
+
+### ⚠️ Penyebab #1 halaman BLANK di GitHub Pages: struktur repo salah
+
+GitHub Pages menyajikan **folder root repo**. `index.html` **harus berada
+tepat di akar repo**, bukan di dalam subfolder:
+
+```
+✅ BENAR                          ❌ SALAH (halaman blank/404)
+├── index.html                    └── genora-digital/
+├── publik.html                       ├── index.html
+├── js/                               ├── js/
+├── css/                              └── css/
+├── vendor/
+└── ...
+```
+
+Kesalahan umum: meng-upload/mengekstrak ZIP apa adanya sehingga semua file
+masuk ke dalam satu subfolder, atau memilih folder `/genora-digital` saat
+import di Vercel. Bila Anda meng-upload lewat antarmuka web GitHub
+(*Add file → Upload files*), pastikan isi yang di-drag adalah **isi folder
+proyek** (agar `index.html` tampil di root), bukan foldernya.
+
+### Troubleshooting GitHub Pages
+
+| Gejala | Penyebab | Solusi |
+| --- | --- | --- |
+| Halaman blank putih, console bersih tanpa error | `index.html` ada di dalam subfolder repo, atau Pages menunjuk branch/folder yang salah | Lihat struktur ✅/❌ di atas; set Source ke `GitHub Actions` atau branch `main` + folder `/(root)` |
+| "404 — There isn't a GitHub Pages site here" | Pages belum aktif, atau branch salah (mis. `master` vs `main`) | Settings → Pages → pastikan branch yang dipilih = branch yang Anda push (`main`) |
+| Muncul "Aplikasi tidak dapat dimulai" (panel diagnosa biru navy) | Beberapa file repo tidak ikut ter-upload — panel menyebut file mana yang gagal | Upload ulang **seluruh isi repo** (`js/`, `css/`, `vendor/`); panel otomatis muncul menggantikan halaman kosong |
+| Login / reset password redirect ke domain lain | Supabase belum mengenal domain GitHub Pages | Supabase → Authentication → URL Configuration → tambahkan Redirect URL `https://<username>.github.io/<nama-repo>/**` |
+| Email "Page build failed" dari GitHub | Build Jekyll gagal (tanpa `.nojekyll`) | Pastikan file `.nojekyll` ikut ter-upload (sudah disertakan) |
+| Perubahan tidak muncul setelah push | Cache browser/CDN | Hard refresh (Ctrl/Cmd+Shift+R); versi `?v=` di index.html berubah otomatis setiap rebuild |
+
+Catatan teknis: sejak v1.2, `supabase-js` & `chart.js` dimuat dari folder
+`vendor/` **lokal** (dengan fallback ke CDN otomatis), sehingga situs tetap
+berjalan meski jsdelivr terblokir/lemah di jaringan pengunjung.
+
 ## 3. Import ke Vercel
 
 1. [vercel.com](https://vercel.com) → **Add New → Project** → pilih repo GitHub Anda.

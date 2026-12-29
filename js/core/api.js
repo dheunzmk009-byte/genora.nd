@@ -4,6 +4,26 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
 
 let sb = null;
 
+/**
+ * Tunggu library supabase-js termuat di window (file lokal vendor/ dimuat
+ * sinkron — selesai dalam sekejap; fallback CDN butuh beberapa detik).
+ * Mencegah kegagalan boot saat fallback masih berjalan.
+ */
+export function waitForLibrary(timeoutMs = 15000) {
+  const t0 = Date.now();
+  return new Promise((resolve, reject) => {
+    (function check() {
+      if (window.supabase && typeof window.supabase.createClient === 'function') return resolve();
+      if (Date.now() - t0 > timeoutMs) {
+        return reject(new Error(
+          'Library supabase-js gagal dimuat. Periksa folder vendor/ di hosting Anda dan koneksi internet, lalu muat ulang halaman.'
+        ));
+      }
+      setTimeout(check, 120);
+    })();
+  });
+}
+
 export function initClient() {
   if (!sb) {
     sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {

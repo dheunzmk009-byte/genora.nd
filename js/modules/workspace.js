@@ -65,14 +65,18 @@ export async function render(root, params = {}) {
   else renderEmptyChat();
 
   document.getElementById('btn-new-conv').addEventListener('click', () => {
-    location.hash = '#/workspace';
-    openConversation(null);
+    // Satu jalur saja: bila hash akan berubah, hashchange -> render() yang
+    // membuka percakapan; panggil langsung hanya bila hash sudah sama
+    // (mencegah dua render/fetch berlomba).
+    if (location.hash === '#/workspace' || location.hash === '') openConversation(null);
+    else location.hash = '#/workspace';
   });
   document.getElementById('conv-list').addEventListener('click', (e) => {
     const item = e.target.closest('[data-conv]');
     if (!item) return;
-    location.hash = `#/workspace/${item.dataset.conv}`;
-    openConversation(item.dataset.conv);
+    const target = `#/workspace/${item.dataset.conv}`;
+    if (location.hash === target) openConversation(item.dataset.conv); // refresh ulang
+    else location.hash = target; // hashchange -> render() -> openConversation
   });
   document.getElementById('btn-send').addEventListener('click', sendMessage);
   document.getElementById('chat-input').addEventListener('keydown', (e) => {
@@ -127,12 +131,15 @@ async function openConversation(convId) {
     const { rows } = await dbList('conversations', { eq: { id: convId } });
     conv = rows[0];
     msgs = (await dbList('messages', { select: '*, ai_employees(employee_code, full_name, avatar_color), ai_tasks(task_number, title, status, progress, result_summary)', eq: { conversation_id: convId }, order: ['created_at', true] })).rows;
+    // Guard stale: bila pengguna sudah membuka percakapan lain saat data
+    // percakapan ini tiba, jangan timpa tampilan dengan hasil yang usang.
+    if (currentConvId !== convId) return;
     // refresh cache judul
     const cached = convCache.find((c) => c.id === convId);
     if (cached && conv) cached.title = conv.title;
     renderConvList(convId);
   } catch (err) {
-    body.innerHTML = stateBox(String(err.message ?? err), 'Gagal memuat percakapan', 'alert');
+    if (currentConvId === convId) body.innerHTML = stateBox(String(err.message ?? err), 'Gagal memuat percakapan', 'alert');
     return;
   }
 
@@ -141,7 +148,11 @@ async function openConversation(convId) {
     <strong style="font-size:14px">${escapeHtml(conv?.title ?? 'Percakapan')}</strong>
     <span class="muted small" style="margin-left:8px">${convAi ? `dengan ${escapeHtml(convAi.employee_code)} ${escapeHtml(convAi.full_name)}` : 'via AI Orchestrator'}</span>`;
 
-  body.innerHTML = msgs.length ? msgs.map((m) => renderMessage(m)).join('') : renderEmptyChat();
+  if (msgs.length) {
+    body.innerHTML = msgs.map((m) => renderMessage(m)).join('');
+  } else {
+    renderEmptyChat(); // renderEmptyChat mengisi #chat-body sendiri (return undefined)
+  }
 
   body.scrollTop = body.scrollHeight;
   if (conv?.ai_employee_id) document.getElementById('ai-select').value = conv.ai_employee_id;
@@ -206,6 +217,14 @@ function initialsOf(name) {
 function pollTasks(taskIds) {
   if (pollTimer) clearInterval(pollTimer);
   pollTimer = setInterval(async () => {
+    // Berhenti sendiri bila pengguna sudah meninggalkan halaman Workspace —
+    // tanpa ini polling jalan terus dari halaman mana pun selama sisa sesi.
+    const chatBody = document.getElementById('chat-body');
+    if (!chatBody || !chatBody.isConnected) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+      return;
+    }
     try {
       const { rows } = await dbList('ai_tasks', {
         select: 'id, task_number, title, status, progress, result_summary',
@@ -280,7 +299,10 @@ async function sendMessage() {
       edge('ai-execute', { task_id: res.task.id }).catch((e) =>
         toast('Eksekusi tertunda', `${e.message} — task tetap di antrian dan akan diproses.`, 'warning'));
       pollTasks([res.task.id]);
-      if (!currentConvId) setTimeout(() => render(document.getElementById('page-content')), 1500);
+      // CATATAN: bila delegasi dikirim dari "Percakapan Baru" (tanpa percakapan
+      // aktif), ai-orchestrator TIDAK membuat conversation — jadi jangan
+      // render() ulang di sini; render ulang akan MENGHAPUS pesan & kartu
+      // task yang baru tampil. Biarkan tampil; pollTasks memperbarui kartunya.
     } else {
       const res = await edge('ai-chat', {
         conversation_id: currentConvId ?? undefined,

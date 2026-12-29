@@ -42,8 +42,10 @@ function renderDot() {
   const dot = document.getElementById('notif-dot');
   if (!dot) return;
   dot.classList.toggle('hidden', store.unread === 0);
-  const navBadge = document.getElementById('nav-badge-approvals');
-  if (navBadge && store.unread > 0) navBadge.textContent = store.unread > 9 ? '9+' : store.unread;
+  // CATATAN: badge #nav-badge-approvals dimiliki refreshNavBadges() di
+  // router.js (jumlah persetujuan TERTUNDA) — jangan ditimpa dengan jumlah
+  // notifikasi yang belum dibaca; titik biru pada ikon bel di topbar sudah
+  // menjadi indikator notifikasi.
 }
 
 export function togglePanel() {

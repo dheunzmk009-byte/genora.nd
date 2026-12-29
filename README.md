@@ -50,6 +50,11 @@
 genora-digital/
 ├── index.html                  # Shell SPA (auth, sidebar, topbar, router)
 ├── publik.html                 # HALAMAN PUBLIK: katalog + form pesanan + lacak pesanan
+├── 404.html                    # GitHub Pages: arahkan tautan salah kembali ke aplikasi
+├── .nojekyll                   # GitHub Pages: bypass Jekyll (anti halaman kosong)
+├── vendor/
+│   ├── supabase.js             # supabase-js UMD 2.45.4 — LOKAL (fallback CDN otomatis)
+│   └── chart.umd.min.js        # Chart.js UMD 4.4.4 — LOKAL
 ├── css/
 │   ├── tokens.css              # Design tokens (Navy, Electric Blue, Orange, White)
 │   ├── base.css                # Reset, tipografi, animasi
@@ -64,6 +69,11 @@ genora-digital/
 │   ├── lib/                    # utils, icons SVG, ui-kit, charts, markdown
 │   ├── core/                   # api, store, rbac, auth, notifications, router, automation, realtime
 │   └── modules/                # 18 modul aplikasi (satu file per modul)
+├── scripts/
+│   └── build_bundle.py         # Bundler js/ -> genora-bundle.js (+ update ?v= otomatis)
+├── .github/workflows/
+│   ├── pages.yml               # Deploy otomatis ke GitHub Pages (Settings > Pages > Source: GitHub Actions)
+│   └── autopilot-cron.yml      # Cron eksternal opsional (heartbeat autopilot)
 ├── supabase/
 │   ├── config.toml
 │   ├── migrations/
@@ -96,7 +106,7 @@ genora-digital/
 │   ├── INSTALLATION.md         # Panduan instalasi lengkap
 │   ├── SUPABASE_SETUP.md       # Konfigurasi Supabase (migrasi, auth, storage, secrets)
 │   ├── AI_PROVIDERS_SETUP.md   # Konfigurasi Gemini & OpenAI + tabel harga
-│   ├── DEPLOYMENT.md           # Deploy GitHub + Vercel
+│   ├── DEPLOYMENT.md           # Deploy GitHub Pages / Vercel
 │   └── ARCHITECTURE.md         # Arsitektur, alur data, model keamanan
 ├── vercel.json                 # Konfigurasi hosting (SPA rewrite + security headers)
 ├── .env.example                # Contoh variabel (backend secrets)
@@ -117,7 +127,9 @@ genora-digital/
      `Module not found .../shared/cors.ts` karena modul `_shared/` tidak ikut ter-bundle.
 5. **Buka aplikasi** → daftar akun pertama → otomatis menjadi **Owner/CEO**.
    - Tanpa instalasi apa pun: **klik dua kali `index.html`** (semua JS sudah di-bundle ke `js/genora-bundle.js` — kompatibel `file://`).
-   - Atau via server/hosting: `python3 -m http.server 8080` atau deploy ke Vercel.
+   - Atau via server/hosting: `python3 -m http.server 8080`, deploy ke **GitHub Pages**
+     (workflow `pages.yml` disertakan — lihat [docs/DEPLOYMENT.md § 2b](docs/DEPLOYMENT.md)),
+     atau import ke Vercel.
    - Perubahan kode di `js/` → jalankan ulang `python3 scripts/build_bundle.py`
      (bundler juga memperbarui `?v=` pada tag script di index.html dan publik.html secara
      otomatis — anti-cache untuk browser & CDN).

@@ -14,9 +14,26 @@
   <link rel="stylesheet" href="css/base.css" />
   <link rel="stylesheet" href="css/layout.css" />
   <link rel="stylesheet" href="css/components.css" />
-  <!-- supabase-js UMD tanpa defer: WAJIB termuat sebelum genora-bundle.js -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
+  <!-- ====================================================================
+       LIBRARY — versi LOKAL (folder vendor/) agar aplikasi tetap jalan
+       meskipun CDN terblokir/lemah. Bila file lokal gagal dimuat (mis.
+       folder vendor/ tidak ikut ter-upload), otomatis fallback ke CDN.
+       ==================================================================== -->
+  <script>
+    window.__genoraLibFallback = function (lib) {
+      var urls = {
+        supabase: 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js',
+        chart: 'https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js',
+      };
+      var s = document.createElement('script');
+      s.src = urls[lib];
+      s.onerror = function () { window.__genoraLibFailed = (window.__genoraLibFailed || '') + ' ' + lib; };
+      document.head.appendChild(s);
+    };
+  </script>
+  <!-- supabase-js & chart.js UMD tanpa defer: WAJIB termuat sebelum genora-bundle.js -->
+  <script src="vendor/supabase.js" onerror="window.__genoraLibFallback('supabase')"></script>
+  <script src="vendor/chart.umd.min.js" onerror="window.__genoraLibFallback('chart')"></script>
 </head>
 <body>
   <!-- ====== LAYAR KONFIGURASI (tampil bila Supabase belum dikonfigurasi) ====== -->
@@ -50,7 +67,7 @@
           <button type="submit" class="btn btn-primary btn-block">Simpan &amp; Hubungkan</button>
         </form>
         <ol class="setup-steps">
-          <li>Buat proyek di <strong>supabase.com</strong> lalu jalankan seluruh migration pada folder <code>supabase/migrations</code> (urut 001 → 007) lewat <em>SQL Editor</em> — lihat <code>docs/SUPABASE_SETUP.md</code>.</li>
+          <li>Buat proyek di <strong>supabase.com</strong> lalu jalankan seluruh migration pada folder <code>supabase/migrations</code> (urut 001 → 014) lewat <em>SQL Editor</em> — lihat <code>docs/SUPABASE_SETUP.md</code>.</li>
           <li>Salin <strong>Project URL</strong> dan <strong>anon public key</strong> dari <em>Project Settings → API</em> ke form di atas.</li>
           <li>Set secrets AI provider di backend: <code>supabase secrets set GEMINI_API_KEY=... OPENAI_API_KEY=...</code> (panduan: <code>docs/AI_PROVIDERS_SETUP.md</code>).</li>
         </ol>
@@ -72,7 +89,7 @@
           <li>AI Workspace &amp; Collaboration multi-agent</li>
           <li>Approval Center untuk setiap tindakan berisiko</li>
         </ul>
-        <div class="brand-foot">© 2026 GENORA DIGITAL v1.0</div>
+        <div class="brand-foot">© 2026 GENORA DIGITAL v1.2</div>
       </div>
     </div>
     <div class="auth-panel">
@@ -160,9 +177,76 @@
   <div id="drawer-root"></div>
   <div id="toast-root" class="toast-root" aria-live="polite"></div>
 
+  <noscript>
+    <div style="font-family:sans-serif;max-width:640px;margin:80px auto;padding:24px;background:#FEF2F2;border:1px solid #DC2626;border-radius:12px;color:#0F172A;">
+      <h2 style="margin:0 0 8px;">JavaScript dimatikan</h2>
+      <p style="margin:0;">GENORA DIGITAL adalah aplikasi web — aktifkan JavaScript di browser Anda, lalu muat ulang halaman ini.</p>
+    </div>
+  </noscript>
+
   <!-- config.user.js: kredensial opsional dari pengguna (bila form tidak dipakai) -->
-  <script src="js/config.user.js"></script>
+  <script src="js/config.user.js" onerror="window.__genoraConfigUserFailed=true"></script>
   <!-- genora-bundle.js: seluruh aplikasi dalam satu file (kompatibel file:// & http://) -->
-  <script src="js/genora-bundle.js?v=0fcec3b6"></script>
+  <script src="js/genora-bundle.js?v=3d537e8b" onerror="window.__genoraBundleFailed=true"></script>
+
+  <!-- ====================================================================
+       BOOT WATCHDOG — jangan dihapus.
+       Jaminan anti "halaman blank tanpa error di console": bila 8 detik
+       setelah halaman dimuat TIDAK ada layar aplikasi yang tampil (bundle
+       gagal dimuat, file terpotong saat upload, library terblokir, dsb.),
+       pengguna melihat panel diagnosa yang bisa ditindaklanjuti — bukan
+       halaman kosong senyap.
+       ==================================================================== -->
+  <script>
+  (function () {
+    var errs = [];
+    window.__genoraBootErrors = errs;
+    window.addEventListener('error', function (e) {
+      var t = e && (e.message || (e.reason && e.reason.message));
+      errs.push(String(t || 'Error tidak diketahui') + (e && e.filename ? ' (' + e.filename.split('/').pop() + ':' + (e.lineno || 0) + ')' : ''));
+    });
+    window.addEventListener('unhandledrejection', function (e) {
+      var r = e && e.reason;
+      errs.push(String((r && (r.message || r)) || 'Promise ditolak tanpa pesan'));
+    });
+
+    function screenVisible() {
+      return ['setup-screen', 'auth-screen', 'app-shell'].some(function (id) {
+        var el = document.getElementById(id);
+        return !!(el && !el.classList.contains('hidden'));
+      });
+    }
+
+    function report() {
+      if (screenVisible() || document.getElementById('genora-boot-report')) return;
+      var box = document.createElement('div');
+      box.id = 'genora-boot-report';
+      box.style.cssText = 'position:fixed;inset:0;overflow:auto;z-index:99999;background:#0A1E3F;color:#0F172A;font-family:system-ui,sans-serif;padding:28px 18px;';
+      var inner = [];
+      inner.push('<div style="max-width:680px;margin:40px auto;background:#fff;border-radius:16px;padding:28px 30px;box-shadow:0 24px 60px rgba(0,0,0,.45);">');
+      inner.push('<div style="font-size:34px;font-weight:800;letter-spacing:.05em;color:#0A1E3F;margin-bottom:2px;">G<span style="color:#F97316">·</span> GENORA DIGITAL</div>');
+      inner.push('<h2 style="font-size:21px;margin:14px 0 6px;">Aplikasi tidak dapat dimulai</h2>');
+      inner.push('<p style="margin:0 0 14px;color:#334155;">Halaman terbuka tetapi kode aplikasi tidak berjalan. Ini hampir selalu berarti file hosting tidak lengkap — bukan bug pada browser Anda. Periksa daftar berikut:</p>');
+      var causes = [];
+      if (window.__genoraBundleFailed) causes.push('<b>js/genora-bundle.js tidak berhasil dimuat</b> — folder <code>js/</code> kemungkinan tidak ikut ter-upload. Upload <b>seluruh isi repo ke folder akar</b> (index.html harus berada tepat di root, bukan di dalam subfolder).');
+      if (window.__genoraLibFailed) causes.push('<b>Library (' + window.__genoraLibFailed.trim() + ') gagal dimuat</b> baik dari <code>vendor/</code> maupun CDN — periksa folder <code>vendor/</code> dan koneksi internet.');
+      if (!window.__genoraBundleFailed && !window.__genoraLibFailed && !errs.length) causes.push('Semua file tampaknya dimuat, namun tidak ada layar yang tampil. Coba muat ulang dengan <i>hard refresh</i> (Ctrl/Cmd+Shift+R).');
+      causes.push('Pastikan halaman dibuka lewat alamat hosting yang benar (mis. <code>https://username.github.io/nama-repo/</code>) — bukan lewat pratinjau mentah file.');
+      causes.push('Coba mode <b>penjelajahan pribadi (incognito)</b> — ekstensi pemblokir skrip dapat mencegah aplikasi berjalan.');
+      if (errs.length) causes.push('<b>Pesan error yang tertangkap:</b><ul style="margin:6px 0 0 18px;">' + errs.slice(0, 4).map(function (x) { return '<li style="font-family:monospace;font-size:12.5px;">' + String(x).replace(/</g, '&lt;') + '</li>'; }).join('') + '</ul>');
+      inner.push('<ol style="margin:0 0 16px 18px;line-height:1.75;color:#334155;">' + causes.map(function (c) { return '<li>' + c + '</li>'; }).join('') + '</ol>');
+      inner.push('<div style="display:flex;gap:10px;flex-wrap:wrap;">');
+      inner.push('<button onclick="location.reload()" style="background:#F97316;color:#fff;border:0;border-radius:10px;padding:12px 22px;font-weight:700;font-size:15px;cursor:pointer;">Muat Ulang</button>');
+      inner.push('<a href="docs/DEPLOYMENT.md" style="background:#0A1E3F;color:#fff;border-radius:10px;padding:12px 22px;font-weight:700;font-size:15px;text-decoration:none;">Panduan Deploy</a>');
+      inner.push('</div></div>');
+      box.innerHTML = inner.join('');
+      document.body.appendChild(box);
+    }
+
+    var t = setInterval(function () {
+      if (document.readyState !== 'loading') { clearInterval(t); setTimeout(report, 8000); }
+    }, 250);
+  })();
+  </script>
 </body>
 </html>

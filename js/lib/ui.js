@@ -165,7 +165,7 @@ export function dataTable(container, opts) {
     onRowClick,       // (row) => void
   } = opts;
 
-  const state = { page: 1, search: '', filters: {}, loading: false };
+  const state = { page: 1, search: '', filters: {}, loading: false, loadSeq: 0 };
   let rows = [];
   let total = 0;
   const searchKeys = opts.searchKeys ?? [];
@@ -247,22 +247,30 @@ export function dataTable(container, opts) {
   }
 
   async function load() {
+    // Guard race: bila load() dipanggil ulang (ketik pencarian + ubah filter
+    // hampir bersamaan), abaikan hasil request LAMA agar isi tabel tidak
+    // tertukar dengan filter yang sedang dipilih pengguna.
+    const seq = ++state.loadSeq;
     state.loading = true;
     $zone.innerHTML = skeletonRows(5, columns.length);
     try {
       const res = await fetchData({
         page: state.page, pageSize, search: state.search, filters: state.filters,
       });
+      if (seq !== state.loadSeq) return;
       rows = res.rows ?? [];
       total = res.total ?? rows.length;
       renderRows();
     } catch (err) {
+      if (seq !== state.loadSeq) return;
       $zone.innerHTML = `<div class="table-wrap"><div class="table-empty">
         <div class="empty-ico" style="color:var(--danger)">${icon('alert')}</div>
         <p>${escapeHtml(String(err?.message ?? err))}</p></div></div>`;
     } finally {
-      state.loading = false;
-      renderPagination();
+      if (seq === state.loadSeq) {
+        state.loading = false;
+        renderPagination();
+      }
     }
   }
 

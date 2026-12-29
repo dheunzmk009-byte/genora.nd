@@ -6,7 +6,7 @@ import { dbList, dbInsert, dbUpdate, dbDelete, rpc } from '../core/api.js';
 import { store } from '../core/store.js';
 import { can } from '../core/rbac.js';
 import { pageHeader, modal, toast, stateBox, loadingBlock, dataTable, confirmDialog } from '../lib/ui.js';
-import { escapeHtml, fmtDate, fmtNumber, fmtRupiah, truncate, badge, CLIENT_STATUS, ORDER_SOURCE } from '../lib/utils.js';
+import { escapeHtml, fmtDate, fmtNumber, fmtRupiah, truncate, badge, CLIENT_STATUS, ORDER_SOURCE, sanitizeSearch } from '../lib/utils.js';
 import { icon } from '../lib/icons.js';
 
 const PRODUCT_TYPE = {
@@ -101,30 +101,36 @@ async function loadTable(el) {
         count: true, order: ['created_at', false], limit: pageSize, offset: (page - 1) * pageSize,
       };
       if (filters.status) q.eq = { status: filters.status };
-      if (search) q.or = [`name.ilike.%${search}%`, `email.ilike.%${search}%`, `company.ilike.%${search}%`, `client_code.ilike.%${search}%`].join(',');
+      if (search) { const t = sanitizeSearch(search); if (t) q.or = [`name.ilike.%${t}%`, `email.ilike.%${t}%`, `company.ilike.%${t}%`, `client_code.ilike.%${t}%`].join(','); }
       return dbList('clients', q);
     },
   });
 
-  el.addEventListener('click', async (e) => {
-    const btnEdit = e.target.closest('[data-edit]');
-    const btnDel = e.target.closest('[data-del]');
-    if (btnEdit) {
-      const { rows } = await dbList('clients', { eq: { id: btnEdit.dataset.edit }, limit: 1 });
-      if (rows[0]) openClientModal(rows[0], () => loadTable(document.getElementById('clients-table')));
-    }
-    if (btnDel) {
-      const ok = await confirmDialog('Hapus Klien', `Hapus klien "${btnDel.dataset.name}"? Riwayat pesanan tidak ikut terhapus, hanya tautan ke klien yang dilepas.`, { danger: true, confirmText: 'Hapus' });
-      if (!ok) return;
-      try {
-        await dbDelete('clients', btnDel.dataset.del);
-        toast('Klien dihapus', 'Data klien dihapus dari database.', 'success');
-        loadTable(document.getElementById('clients-table'));
-      } catch (err) {
-        toast('Gagal menghapus', String(err?.message ?? err), 'error');
+  // Pasang listener KLIK SEKALI saja per elemen: loadTable() dipanggil ulang
+  // setelah edit/hapus, dan listener ganda membuat "Edit" membuka N modal
+  // bertumpuk + N konfirmasi hapus sekaligus.
+  if (el.dataset.wired !== '1') {
+    el.dataset.wired = '1';
+    el.addEventListener('click', async (e) => {
+      const btnEdit = e.target.closest('[data-edit]');
+      const btnDel = e.target.closest('[data-del]');
+      if (btnEdit) {
+        const { rows } = await dbList('clients', { eq: { id: btnEdit.dataset.edit }, limit: 1 });
+        if (rows[0]) openClientModal(rows[0], () => loadTable(document.getElementById('clients-table')));
       }
-    }
-  });
+      if (btnDel) {
+        const ok = await confirmDialog('Hapus Klien', `Hapus klien "${btnDel.dataset.name}"? Riwayat pesanan tidak ikut terhapus, hanya tautan ke klien yang dilepas.`, { danger: true, confirmText: 'Hapus' });
+        if (!ok) return;
+        try {
+          await dbDelete('clients', btnDel.dataset.del);
+          toast('Klien dihapus', 'Data klien dihapus dari database.', 'success');
+          loadTable(document.getElementById('clients-table'));
+        } catch (err) {
+          toast('Gagal menghapus', String(err?.message ?? err), 'error');
+        }
+      }
+    });
+  }
 }
 
 async function openClientDetail(client) {

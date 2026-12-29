@@ -4,11 +4,12 @@ import { dbList, dbInsert, dbUpdate, dbDelete, edge } from '../core/api.js';
 import { store } from '../core/store.js';
 import { can } from '../core/rbac.js';
 import { pageHeader, dataTable, modal, confirmDialog, toast, stateBox, progressBar, kvList, drawer, loadingBlock } from '../lib/ui.js';
-import { escapeHtml, fmtDateTime, fmtDuration, fmtNumber, fmtUsd, truncate, TASK_STATUS, TASK_PRIORITY, APPROVAL_TYPE_LABELS, badge } from '../lib/utils.js';
+import { escapeHtml, fmtDateTime, fmtDuration, fmtNumber, fmtUsd, truncate, TASK_STATUS, TASK_PRIORITY, APPROVAL_STATUS, APPROVAL_TYPE_LABELS, badge, sanitizeSearch } from '../lib/utils.js';
 import { icon } from '../lib/icons.js';
 import { mdToHtml } from '../lib/markdown.js';
 
 let aiCache = [];
+let detailPollTimer = null; // satu poller aktif untuk halaman detail task
 
 export async function render(root, params = {}) {
   if (params?.id) return openTaskDetail(root, params.id);
@@ -64,7 +65,7 @@ export async function render(root, params = {}) {
       if (filters.priority) eq.priority = filters.priority;
       if (filters.ai) eq.assigned_ai_id = filters.ai;
       if (Object.keys(eq).length) q.eq = eq;
-      if (search) q.or = `title.ilike.%${search}%,task_number.ilike.%${search}%`;
+      if (search) { const t = sanitizeSearch(search); if (t) q.or = `title.ilike.%${t}%,task_number.ilike.%${t}%`; }
       const res = await dbList('ai_tasks', q);
       const rows = res.rows.map((t) => ({
         ...t,
@@ -280,7 +281,7 @@ async function openTaskDetail(root, taskId) {
             ['Durasi Proses', task.duration_ms ? fmtDuration(task.duration_ms) : '—'],
             ['Mulai', fmtDateTime(task.started_at)],
             ['Selesai', fmtDateTime(task.completed_at)],
-            ['Persetujuan', appr ? `${escapeHtml(appr.approval_number)} (${escapeHtml((TASK_STATUS[appr.status] ?? { label: appr.status }).label ?? '')})` : (task.requires_approval ? 'menunggu dibuat' : 'tidak diperlukan')],
+            ['Persetujuan', appr ? `${escapeHtml(appr.approval_number)} (${escapeHtml((APPROVAL_STATUS[appr.status] ?? { label: appr.status }).label ?? '')})` : (task.requires_approval ? 'menunggu dibuat' : 'tidak diperlukan')],
           ])}
         </div>
         ${appr ? `
@@ -302,21 +303,26 @@ async function openTaskDetail(root, taskId) {
     </div>`;
 
   // ---- Polling status task aktif ----
-  let pollTimer = null;
+  // Timer TINGKAT MODUL: openTaskDetail dipanggil ulang (Refresh / Jalankan /
+  // rating / perubahan status). Timer lokal per-panggilan membuat beberapa
+  // poller berjalan serentak (toast ganda + render berlomba).
+  if (detailPollTimer) { clearInterval(detailPollTimer); detailPollTimer = null; }
   if (activeStates.includes(task.status)) {
-    pollTimer = setInterval(async () => {
+    detailPollTimer = setInterval(async () => {
+      // berhenti sendiri bila halaman sudah berganti (root diganti router)
+      if (!root.isConnected) { clearInterval(detailPollTimer); detailPollTimer = null; return; }
       try {
         const { rows } = await dbList('ai_tasks', { select: 'status, progress', eq: { id: taskId } });
         const t = rows[0];
         if (t && t.status !== task.status) {
-          clearInterval(pollTimer);
+          clearInterval(detailPollTimer);
+          detailPollTimer = null;
           if (t.status === 'completed') toast('Pekerjaan selesai', task.task_number, 'success');
           else if (t.status === 'awaiting_review') toast('Menunggu persetujuan', `${task.task_number} masuk Approval Center.`, 'warning');
           openTaskDetail(root, taskId);
         }
       } catch { /* senyap */ }
     }, 3000);
-    window.addEventListener('hashchange', () => clearInterval(pollTimer), { once: true });
   }
 
   // ---- Aksi ----

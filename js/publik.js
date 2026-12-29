@@ -74,6 +74,22 @@
   // Util kecil
   // ==========================================================================
   function $(id) { return document.getElementById(id); }
+
+  /** Escape HTML — WAJIB untuk semua data (judul pesanan, nama file, dsb.)
+   *  yang dimasukkan ke innerHTML, agar payload <script>/<img onerror>
+   *  dari pemesan tidak dieksekusi di halaman ini. */
+  function esc(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  /** Class CSS aman: hanya izinkan huruf/angka/-/_ (dipakai untuk status dsb.). */
+  function safeCls(v) { return String(v || '').replace(/[^a-zA-Z0-9_-]/g, ''); }
+
   function rupiah(n) {
     return 'Rp ' + Number(n || 0).toLocaleString('id-ID');
   }
@@ -224,11 +240,11 @@
     var time = [];
     if (s.started_at) time.push('mulai ' + fmtDateTime(s.started_at));
     if (s.completed_at) time.push('selesai ' + fmtDateTime(s.completed_at));
-    return '<div class="tl-row ' + s.status + '">' +
-      '<div class="tl-num">' + s.sequence + '</div>' +
+    return '<div class="tl-row ' + safeCls(s.status) + '">' +
+      '<div class="tl-num">' + esc(s.sequence) + '</div>' +
       '<div class="tl-main">' +
-        '<div><span class="tl-label">' + s.label + '</span>' +
-        '<span class="tl-status st-' + s.status + '">' + st + '</span></div>' +
+        '<div><span class="tl-label">' + esc(s.label) + '</span>' +
+        '<span class="tl-status st-' + safeCls(s.status) + '">' + esc(st) + '</span></div>' +
         (time.length ? '<div class="tl-time">' + time.join(' · ') + '</div>' : '') +
       '</div></div>';
   }
@@ -269,8 +285,8 @@
     chip.textContent = d.status_label;
     chip.className = 'chip ' + (STATUS_ORDER_CLS[d.status] || 'st-pending');
     $('tr-meta').innerHTML =
-      '<span><strong>' + d.product_title + '</strong></span>' +
-      '<span>·</span><span>' + d.quantity + ' produk</span>' +
+      '<span><strong>' + esc(d.product_title) + '</strong></span>' +
+      '<span>·</span><span>' + esc(d.quantity) + ' produk</span>' +
       '<span>·</span><span>' + rupiah(d.agreed_price) + '</span>' +
       '<span>·</span><span>masuk ' + fmtDateTime(d.created_at) + '</span>';
 
@@ -288,7 +304,7 @@
       del.innerHTML = '<div class="dlv-card"><h4>Produk Anda Siap Diunduh</h4>' +
         '<div class="muted">Tautan unduhan berlaku 7 hari sejak dibuka. Simpan file Anda dengan aman.</div>' +
         allFiles.map(function (f, i) {
-          return '<div class="file-row"><div><span class="file-name">' + f.name + '</span>' +
+          return '<div class="file-row"><div><span class="file-name">' + esc(f.name) + '</span>' +
             '<span class="file-size">' + fmtSize(f.size) + '</span></div>' +
             '<button type="button" class="btn btn-primary" data-dl="' + i + '">Unduh File</button></div>';
         }).join('') + '</div>';

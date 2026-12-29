@@ -59,6 +59,11 @@ const ROUTES = [
   { pattern: '#/settings', module: 'settings' },
 ];
 
+/** decodeURIComponent yang tidak melempar pada hash rusak (mis. "#/tasks/50%"). */
+function safeDecode(s) {
+  try { return decodeURIComponent(s); } catch { return s; }
+}
+
 function matchRoute(hash) {
   const clean = (hash.split('?')[0] || '#/dashboard').replace(/\/+$/, '') || '#/dashboard';
   for (const r of ROUTES) {
@@ -68,7 +73,7 @@ function matchRoute(hash) {
     const params = {};
     let ok = true;
     for (let i = 0; i < rp.length; i++) {
-      if (rp[i].startsWith(':')) params[rp[i].slice(1)] = decodeURIComponent(hp[i]);
+      if (rp[i].startsWith(':')) params[rp[i].slice(1)] = safeDecode(hp[i]);
       else if (rp[i] !== hp[i]) { ok = false; break; }
     }
     if (ok) return { ...r, params };
@@ -177,8 +182,15 @@ export function setPage(moduleId, subtitle) {
   document.title = `${title} — GENORA DIGITAL`;
 }
 
+let hashchangeWired = false;
+
 export function initRouter() {
-  window.addEventListener('hashchange', () => { renderRoute(); window.scrollTo(0, 0); });
+  // Pasang listener SEKALI saja: initRouter dipanggil ulang pada setiap login
+  // (enterApp); listener ganda membuat setiap navigasi dirender berkali-kali.
+  if (!hashchangeWired) {
+    hashchangeWired = true;
+    window.addEventListener('hashchange', () => { renderRoute(); window.scrollTo(0, 0); });
+  }
   emit('route:rendered', { module: 'dashboard' });
   return renderRoute();
 }

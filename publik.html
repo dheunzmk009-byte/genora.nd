@@ -332,10 +332,24 @@
     </div>
   </footer>
 
-  <!-- supabase-js UMD: WAJIB termuat sebelum publik.js -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+  <!-- supabase-js UMD versi LOKAL (fallback otomatis ke CDN bila vendor/ hilang) -->
+  <script>
+    window.__genoraLibFallback = function (lib) {
+      var urls = { supabase: 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js' };
+      var s = document.createElement('script');
+      s.src = urls[lib];
+      document.head.appendChild(s);
+    };
+  </script>
+  <script src="vendor/supabase.js" onerror="window.__genoraLibFallback('supabase')"></script>
   <!-- konfigurasi opsional: sama dgn aplikasi (window.GENORA_CONFIG di js/config.user.js) -->
-  <script src="js/config.user.js"></script>
-  <script src="js/publik.js?v=93bd2e05"></script>
+  <script src="js/config.user.js" onerror="window.__genoraConfigUserFailed=true"></script>
+  <script src="js/publik.js?v=0811d729"></script>
+  <noscript>
+    <div style="font-family:sans-serif;max-width:640px;margin:40px auto;padding:20px;background:#FEF2F2;border:1px solid #DC2626;border-radius:12px;color:#0F172A;">
+      <h2 style="margin:0 0 8px;">JavaScript dimatikan</h2>
+      <p style="margin:0;">Form pemesanan &amp; pelacakan pesanan membutuhkan JavaScript. Aktifkan JavaScript lalu muat ulang halaman.</p>
+    </div>
+  </noscript>
 </body>
 </html>

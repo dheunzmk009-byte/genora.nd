@@ -5,8 +5,8 @@
 // TANPA menjalankan ulang bundler. Isi seperti contoh di bawah, lalu simpan.
 //
 // window.GENORA_CONFIG = {
-//   SUPABASE_URL: 'https://xxxxxxxx.supabase.co',
-//   SUPABASE_ANON_KEY: 'eyJhbGciOi...(anon public key, bukan service_role!)',
+//   SUPABASE_URL: 'https://wqaullkjpoyupuwuxriy.supabase.co',
+//   SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndxYXVsbGtqcG95dXB1d3V4cml5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgzNTAzMjYsImV4cCI6MjExMzkyNjMyNn0.d7A9GaJJRXZJAkoI3x5a5_WFc8lLrn9bc6kHyIE5i0g',
 // };
 //
 // Catatan:

@@ -121,9 +121,13 @@ function flushRefresh() {
   flushTimer = null;
   if (!dirty.size) return;
   if (!currentModule || !dirty.has(currentModule)) { dirty.clear(); return; }
-  // Jangan ganggu pengguna yang sedang mengisi form/modal — tunda ke
-  // perubahan berikutnya (dirty dipertahankan).
-  if (document.querySelector('.modal-overlay, .drawer-overlay')) return;
+  // Jangan ganggu pengguna yang sedang mengisi form/modal — coba lagi
+  // berkala sampai modal ditutup (tanpa ini, perubahan berikutnya tidak
+  // pernah memicu timer lagi karena modul sudah ada di `dirty`).
+  if (document.querySelector('.modal-overlay, .drawer-overlay')) {
+    flushTimer = setTimeout(flushRefresh, 2500);
+    return;
+  }
   dirty.clear();
   renderRoute().catch(() => {});
 }

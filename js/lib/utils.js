@@ -116,6 +116,16 @@ export const APPROVAL_TYPE_LABELS = {
   marketplace_publishing: 'Publikasi Marketplace',
 };
 
+
+/**
+ * Sanitasi teks pencarian untuk ekspresi `or=` PostgREST.
+ * Koma/tanda kutip/tanda kurung memutus ekspresi filter -> HTTP 400
+ * (mis. mencari "CV. Sinar, Tbk"). Karakter tersebut diganti spasi.
+ */
+export function sanitizeSearch(v) {
+  return String(v ?? '').replace(/[,"'()]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
 export const APPROVAL_STATUS = {
   pending: { label: 'Menunggu', cls: 'b-orange' },
   revision_requested: { label: 'Revisi Diminta', cls: 'b-yellow' },
