@@ -73,7 +73,8 @@ genora-digital/
 │   │   ├── 008_approval_revision.sql # Minta Revisi di gerbang persetujuan CEO
 │   │   ├── 009_delivery_storage.sql  # Serah terima file produk via bucket Storage privat
 │   │   ├── 010_commercial_domain.sql # Klien + invoice otomatis + pembayaran + Revenue Dashboard
-│   │   └── 011_realtime.sql          # Realtime: 10 tabel ke publication supabase_realtime
+│   │   ├── 011_realtime.sql          # Realtime: 10 tabel ke publication supabase_realtime
+│   │   └── 012_gemini_model_update.sql # Migrasi model Gemini lama -> gemini-3.5-flash-lite
 │   ├── functions/              # versi multi-file (untuk Supabase CLI)
 │   │   ├── _shared/            # cors, supabase (auth+rate limit), providers, ai-core, collab
 │   │   ├── ai-orchestrator/    # Perintah CEO -> routing -> task

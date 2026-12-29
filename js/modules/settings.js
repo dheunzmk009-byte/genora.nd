@@ -197,10 +197,10 @@ async function renderPrefsTab(body) {
               <option value="openai" ${s.default_provider === 'openai' ? 'selected' : ''}>OpenAI</option>
             </select>
           </div>
-          <div class="field"><label>Model Orchestrator (routing)</label><input id="f-orch" value="${escapeHtml(s.orchestrator_model?.model ?? 'gemini-2.5-flash')}"/></div>
+          <div class="field"><label>Model Orchestrator (routing)</label><input id="f-orch" value="${escapeHtml(s.orchestrator_model?.model ?? 'gemini-3.5-flash-lite')}"/></div>
         </div>
         <div class="form-row">
-          <div class="field"><label>Model Gemini Default</label><input id="f-model-g" value="${escapeHtml(s.default_models?.gemini ?? 'gemini-2.5-flash')}"/></div>
+          <div class="field"><label>Model Gemini Default</label><input id="f-model-g" value="${escapeHtml(s.default_models?.gemini ?? 'gemini-3.5-flash-lite')}"/></div>
           <div class="field"><label>Model OpenAI Default</label><input id="f-model-o" value="${escapeHtml(s.default_models?.openai ?? 'gpt-4o-mini')}"/></div>
         </div>
         <div class="form-row">

@@ -32,14 +32,14 @@ export async function createCollaboration(
   if (error || !ais?.length) throw new Error('Tidak ada karyawan AI aktif.');
 
   const catalog = ais.map((a: any) => `[${a.employee_code}] ${a.full_name} — ${a.job_title}`).join('\n');
-  const orch = settings?.orchestrator_model ?? { provider: 'gemini', model: 'gemini-2.5-flash' };
+  const orch = settings?.orchestrator_model ?? { provider: 'gemini', model: 'gemini-3.5-flash-lite' };
 
   let team: TeamMember[] | null = null;
   let title = objective.slice(0, 80);
   try {
     const res = await callAI({
       provider: orch.provider === 'openai' ? 'openai' : 'gemini',
-      model: orch.model ?? 'gemini-2.5-flash',
+      model: orch.model ?? 'gemini-3.5-flash-lite',
       systemPrompt: 'Anda penyusun tim kolaborasi GENORA DIGITAL. Jawab HANYA dengan JSON valid.',
       userPrompt: `Susun tim 2-4 karyawan AI untuk tujuan berikut. Orang pertama = lead.
 

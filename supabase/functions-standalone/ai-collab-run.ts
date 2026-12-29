@@ -278,12 +278,43 @@ async function callOpenAI(req: AIRequest, apiKey: string): Promise<AIResponse> {
   };
 }
 
+/**
+ * Model cadangan Gemini (urutan prioritas) untuk mengatasi model yang
+ * dihentikan Google. Bisa ditimpa tanpa edit kode lewat secret env
+ * GEMINI_FALLBACK_MODELS (daftar dipisah koma).
+ */
+const GEMINI_FALLBACK_MODELS: string[] = (Deno.env.get('GEMINI_FALLBACK_MODELS')
+  ?? 'gemini-3.5-flash-lite,gemini-2.5-flash-lite,gemini-2.0-flash')
+  .split(',').map((s) => s.trim()).filter(Boolean);
+
+/** Deteksi error "model tidak tersedia" -> layak dicoba dengan model cadangan. */
+function isModelUnavailableError(message: string): boolean {
+  const m = message.toLowerCase();
+  return m.includes('not found') || m.includes('is not available')
+    || m.includes('no longer available') || m.includes('does not exist')
+    || m.includes('is not supported') || m.includes('unsupported')
+    || m.includes('invalid model') || m.includes('unknown model');
+}
+
 /** Titik masuk tunggal: panggil provider sesuai konfigurasi. */
 async function callAI(req: AIRequest): Promise<AIResponse> {
   if (req.provider === 'gemini') {
     const key = Deno.env.get('GEMINI_API_KEY');
     if (!key) throw new ProviderError('Secret GEMINI_API_KEY belum diatur di backend. Lihat docs/AI_PROVIDERS_SETUP.md.');
-    return await callGemini(req, key);
+    // Rantai model cadangan: bila model utama sudah tidak tersedia
+    // (dihentikan Google / tidak terbuka untuk pengguna baru), panggilan
+    // diulang otomatis dengan model berikutnya supaya pekerjaan AI tidak macet.
+    const chain = [req.model, ...GEMINI_FALLBACK_MODELS.filter((m) => m !== req.model)];
+    let lastErr: ProviderError | null = null;
+    for (const model of chain) {
+      try {
+        return await callGemini({ ...req, model }, key);
+      } catch (err) {
+        lastErr = err instanceof ProviderError ? err : new ProviderError(String(err));
+        if (!isModelUnavailableError(lastErr.message)) throw lastErr;
+      }
+    }
+    throw lastErr ?? new ProviderError('Gemini gagal dipanggil (semua model cadangan gagal).');
   }
   const key = Deno.env.get('OPENAI_API_KEY');
   if (!key) throw new ProviderError('Secret OPENAI_API_KEY belum diatur di backend. Lihat docs/AI_PROVIDERS_SETUP.md.');
@@ -309,6 +340,7 @@ function estimateCost(
 
 const DEFAULT_PRICING: PricingMap = {
   'gemini-2.5-flash': { input: 0.3, output: 2.5 },
+  'gemini-3.5-flash-lite': { input: 0.1, output: 0.4 }, // estimasi tier lite - sesuaikan dengan harga resmi Google
   'gemini-2.5-pro': { input: 1.25, output: 10.0 },
   'gpt-4o-mini': { input: 0.15, output: 0.6 },
   'gpt-4o': { input: 2.5, output: 10.0 },
@@ -576,7 +608,7 @@ async function analyzeAndRoute(
     return `[${a.employee_code}] ${a.full_name} — ${a.job_title} | keahlian: ${skills}`;
   }).join('\n');
 
-  const orch = settings?.orchestrator_model ?? { provider: 'gemini', model: 'gemini-2.5-flash' };
+  const orch = settings?.orchestrator_model ?? { provider: 'gemini', model: 'gemini-3.5-flash-lite' };
   const routerPrompt = `Anda adalah AI Orchestrator GENORA DIGITAL. Tugas Anda memilih SATU karyawan AI terbaik untuk mengeksekusi perintah CEO.
 
 DAFTAR KARYAWAN AI:
@@ -597,7 +629,7 @@ ATURAN WAJIB:
   try {
     const res = await callAI({
       provider: orch.provider === 'openai' ? 'openai' : 'gemini',
-      model: orch.model ?? 'gemini-2.5-flash',
+      model: orch.model ?? 'gemini-3.5-flash-lite',
       systemPrompt: 'Anda adalah router tugas GENORA DIGITAL. Jawab HANYA dengan JSON valid sesuai skema yang diminta. temperature rendah, presisi tinggi.',
       userPrompt: routerPrompt,
       temperature: 0.1,
@@ -931,14 +963,14 @@ async function createCollaboration(
   if (error || !ais?.length) throw new Error('Tidak ada karyawan AI aktif.');
 
   const catalog = ais.map((a: any) => `[${a.employee_code}] ${a.full_name} — ${a.job_title}`).join('\n');
-  const orch = settings?.orchestrator_model ?? { provider: 'gemini', model: 'gemini-2.5-flash' };
+  const orch = settings?.orchestrator_model ?? { provider: 'gemini', model: 'gemini-3.5-flash-lite' };
 
   let team: TeamMember[] | null = null;
   let title = objective.slice(0, 80);
   try {
     const res = await callAI({
       provider: orch.provider === 'openai' ? 'openai' : 'gemini',
-      model: orch.model ?? 'gemini-2.5-flash',
+      model: orch.model ?? 'gemini-3.5-flash-lite',
       systemPrompt: 'Anda penyusun tim kolaborasi GENORA DIGITAL. Jawab HANYA dengan JSON valid.',
       userPrompt: `Susun tim 2-4 karyawan AI untuk tujuan berikut. Orang pertama = lead.
 

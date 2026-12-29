@@ -98,7 +98,7 @@ create table public.ai_employees (
   skills               jsonb not null default '[]'::jsonb,
   system_instructions  text not null default '',
   provider             public.ai_provider not null default 'gemini',
-  model                text not null default 'gemini-2.5-flash',
+  model                text not null default 'gemini-3.5-flash-lite',
   temperature          numeric(3,2) not null default 0.70 check (temperature between 0 and 2),
   max_output_tokens    integer not null default 4096 check (max_output_tokens between 256 and 65536),
   status               public.ai_status not null default 'active',

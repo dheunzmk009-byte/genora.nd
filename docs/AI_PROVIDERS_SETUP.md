@@ -50,22 +50,28 @@ Seed `app_settings` (dapat diubah dari **System Settings → Preferensi Sistem**
 | Setting | Default | Keterangan |
 | --- | --- | --- |
 | `default_provider` | `gemini` | Provider untuk AI baru & orchestrator |
-| `default_models.gemini` | `gemini-2.5-flash` | Cepat & murah untuk mayoritas tugas |
+| `default_models.gemini` | `gemini-3.5-flash-lite` | Cepat & murah untuk mayoritas tugas |
 | `default_models.openai` | `gpt-4o-mini` | Alternatif murah OpenAI |
-| `orchestrator_model` | `gemini-2.5-flash` | Routing perintah CEO (butuh JSON presisi, temperature 0.1) |
+| `orchestrator_model` | `gemini-3.5-flash-lite` | Routing perintah CEO (butuh JSON presisi, temperature 0.1) |
 
 Rekomendasi per karakter AI (bisa diubah per AI di **AI Employee Management**):
 
 | Kebutuhan | Gemini | OpenAI |
 | --- | --- | --- |
-| Tugas rutin, riset, konten | `gemini-2.5-flash` | `gpt-4.1-mini` |
+| Tugas rutin, riset, konten | `gemini-3.5-flash-lite` | `gpt-4.1-mini` |
 | Analisis dalam / strategi berat | `gemini-2.5-pro` | `gpt-4.1` |
 | Kode (AI008) | — | `gpt-4o-mini` / `gpt-4.1` |
-| Routing orchestrator | `gemini-2.5-flash` | — |
+| Routing orchestrator | `gemini-3.5-flash-lite` | — |
 
 > Model mana pun yang Anda isi akan diteruskan apa adanya ke provider — pastikan nama model valid
 > dan tersedia untuk API key Anda. Daftar model: `docs` resmi Google/OpenAI, atau uji dengan
 > `curl` cepat sebelum mengisi profil AI.
+>
+> **Catatan Desember 2026**: Google menutup akses `gemini-2.5-flash` untuk pengguna baru dan
+> merekomendasikan `gemini-3.5-flash-lite`. GENORA kini memakai model tersebut sebagai default;
+> data lama yang masih memakai model lama dimigrasi lewat
+> `supabase/migrations/012_gemini_model_update.sql`. Bila akun Anda juga ditolak untuk
+> `gemini-2.5-pro`, ganti dengan model seri 3.5 yang tersedia untuk akun Anda.
 
 ## 4. Tabel Estimasi Harga (USD per 1 juta token)
 
@@ -74,7 +80,7 @@ harga provider berubah). Digunakan Edge Function untuk menghitung `cost_usd` pad
 
 | Model | Input | Output |
 | --- | --- | --- |
-| gemini-2.5-flash | 0.30 | 2.50 |
+| gemini-3.5-flash-lite | 0.10 | 0.40 |
 | gemini-2.5-pro | 1.25 | 10.00 |
 | gpt-4o-mini | 0.15 | 0.60 |
 | gpt-4o | 2.50 | 10.00 |
@@ -95,6 +101,7 @@ Rumus: `cost = prompt_tokens/1jt × harga_input + completion_tokens/1jt × harga
 - **Retry task**: kegagalan eksekusi → `task_queue` kembali `failed` dengan
   `next_attempt_at = now + 2^(attempt-1) menit`, maksimum `max_queue_attempts` (3).
   Proses otomatis via `process-queue` + pg_cron, atau manual via tombol **Coba Lagi**.
+- **Fallback model otomatis**: bila model utama ditolak provider ("not found / no longer available"), Edge Function mengulang panggilan dengan model cadangan dari daftar `GEMINI_FALLBACK_MODELS` (default: `gemini-3.5-flash-lite,gemini-2.5-flash-lite,gemini-2.0-flash`; dapat diganti lewat secret env dengan nama sama, dipisah koma).
 
 ## 6. Verifikasi Konfigurasi
 

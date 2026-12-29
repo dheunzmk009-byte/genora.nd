@@ -25,8 +25,9 @@ Dashboard → **SQL Editor** → *New query* → paste isi file → **Run**:
 | 9 | `supabase/migrations/009_delivery_storage.sql` | **Serah terima file produk**: bucket privat `product-deliveries` + RLS Storage, tabel `order_deliveries` (nomor `DLV-`) — autopilot mengunggah paket serah terima otomatis saat tahap 9 selesai |
 | 10 | `supabase/migrations/010_commercial_domain.sql` | **Domain komersial**: tabel `clients` (`CL-`), `invoices` (`INV-`, terbit otomatis saat pesanan selesai), `payments` (`PAY-`, pendapatan), trigger taut-klien + buat-invoice + sinkron-status, penandaan jatuh tempo, RPC `rpc_revenue_stats` + `rpc_finance_backfill`, RLS |
 | 11 | `supabase/migrations/011_realtime.sql` | **Realtime**: daftarkan 10 tabel utama ke publication `supabase_realtime` + `replica identity full` — badge, toast, dan halaman menyegarkan dirinya tanpa refresh (tetap menghormati RLS) |
+| 12 | `supabase/migrations/012_gemini_model_update.sql` | **Pembaruan model Gemini**: Google menutup `gemini-2.5-flash` untuk pengguna baru — seluruh karyawan AI, model default, model orchestrator & harga estimasi dipindahkan ke `gemini-3.5-flash-lite` (idempoten) |
 
-`002`–`011` **idempoten** (drop-if-exists / `on conflict do nothing` / `exception when duplicate_object`) — aman dijalankan ulang
+`002`–`012` **idempoten** (drop-if-exists / `on conflict do nothing` / `exception when duplicate_object`) — aman dijalankan ulang
 bila ada yang gagal di tengah. `001` hanya untuk instalasi baru (tipe & tabel tidak boleh dibuat ulang).
 
 > **Otomasi perusahaan:** setelah migration `005` + `006` + `007` dan Edge Function `autopilot` dideploy,

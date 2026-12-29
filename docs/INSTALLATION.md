@@ -45,6 +45,7 @@ Buka **Supabase Dashboard → SQL Editor** dan jalankan **berurutan**:
 9. `supabase/migrations/009_delivery_storage.sql` — pengiriman file produk via bucket Storage `product-deliveries`
 10. `supabase/migrations/010_commercial_domain.sql` — **domain komersial**: klien otomatis, invoice otomatis saat pesanan selesai, pencatatan pembayaran, Revenue Dashboard
 11. `supabase/migrations/011_realtime.sql` — **Realtime**: data hidup tanpa refresh (badge, toast, halaman auto-refresh)
+12. `supabase/migrations/012_gemini_model_update.sql` — **pembaruan model AI**: pindahkan seluruh konfigurasi dari `gemini-2.5-flash` (ditutup Google untuk pengguna baru) ke `gemini-3.5-flash-lite`
 
 Verifikasi akhir seed: query verifikasi di bagian bawah 003 harus menampilkan
 `Departments 7 · Positions 5 · AI Employees 15 · AI Instructions 15 · App Settings 7`.

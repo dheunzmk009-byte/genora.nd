@@ -2580,7 +2580,7 @@ function aiForm(row, onDone, depts, poss, allAis) {
             <option value="openai" ${row?.provider === 'openai' ? 'selected' : ''}>OpenAI</option>
           </select>
         </div>
-        <div class="field"><label>Model</label><input id="f-model" placeholder="gemini-2.5-flash / gpt-4o-mini" value="${escapeHtml(row?.model ?? 'gemini-2.5-flash')}"/></div>
+        <div class="field"><label>Model</label><input id="f-model" placeholder="gemini-3.5-flash-lite / gpt-4o-mini" value="${escapeHtml(row?.model ?? 'gemini-3.5-flash-lite')}"/></div>
       </div>
       <div class="form-row">
         <div class="field"><label>Temperature (0-2)</label><input id="f-temp" type="number" min="0" max="2" step="0.05" value="${row?.temperature ?? 0.7}"/></div>
@@ -2628,7 +2628,7 @@ function aiForm(row, onDone, depts, poss, allAis) {
       skills: m.overlay.querySelector('#f-skills').value.split(',').map((s) => s.trim()).filter(Boolean),
       system_instructions: sys,
       provider: m.overlay.querySelector('#f-provider').value,
-      model: m.overlay.querySelector('#f-model').value.trim() || 'gemini-2.5-flash',
+      model: m.overlay.querySelector('#f-model').value.trim() || 'gemini-3.5-flash-lite',
       temperature: Number(m.overlay.querySelector('#f-temp').value || 0.7),
       max_output_tokens: Number(m.overlay.querySelector('#f-maxtok').value || 4096),
       status: m.overlay.querySelector('#f-status').value,
@@ -5921,10 +5921,10 @@ async function renderPrefsTab(body) {
               <option value="openai" ${s.default_provider === 'openai' ? 'selected' : ''}>OpenAI</option>
             </select>
           </div>
-          <div class="field"><label>Model Orchestrator (routing)</label><input id="f-orch" value="${escapeHtml(s.orchestrator_model?.model ?? 'gemini-2.5-flash')}"/></div>
+          <div class="field"><label>Model Orchestrator (routing)</label><input id="f-orch" value="${escapeHtml(s.orchestrator_model?.model ?? 'gemini-3.5-flash-lite')}"/></div>
         </div>
         <div class="form-row">
-          <div class="field"><label>Model Gemini Default</label><input id="f-model-g" value="${escapeHtml(s.default_models?.gemini ?? 'gemini-2.5-flash')}"/></div>
+          <div class="field"><label>Model Gemini Default</label><input id="f-model-g" value="${escapeHtml(s.default_models?.gemini ?? 'gemini-3.5-flash-lite')}"/></div>
           <div class="field"><label>Model OpenAI Default</label><input id="f-model-o" value="${escapeHtml(s.default_models?.openai ?? 'gpt-4o-mini')}"/></div>
         </div>
         <div class="form-row">

@@ -235,7 +235,7 @@ export async function analyzeAndRoute(
     return `[${a.employee_code}] ${a.full_name} — ${a.job_title} | keahlian: ${skills}`;
   }).join('\n');
 
-  const orch = settings?.orchestrator_model ?? { provider: 'gemini', model: 'gemini-2.5-flash' };
+  const orch = settings?.orchestrator_model ?? { provider: 'gemini', model: 'gemini-3.5-flash-lite' };
   const routerPrompt = `Anda adalah AI Orchestrator GENORA DIGITAL. Tugas Anda memilih SATU karyawan AI terbaik untuk mengeksekusi perintah CEO.
 
 DAFTAR KARYAWAN AI:
@@ -256,7 +256,7 @@ ATURAN WAJIB:
   try {
     const res = await callAI({
       provider: orch.provider === 'openai' ? 'openai' : 'gemini',
-      model: orch.model ?? 'gemini-2.5-flash',
+      model: orch.model ?? 'gemini-3.5-flash-lite',
       systemPrompt: 'Anda adalah router tugas GENORA DIGITAL. Jawab HANYA dengan JSON valid sesuai skema yang diminta. temperature rendah, presisi tinggi.',
       userPrompt: routerPrompt,
       temperature: 0.1,
